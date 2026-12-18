@@ -5,7 +5,8 @@
 <p align="center">
   <a href="#install"><img src="https://img.shields.io/badge/install-one_command-06d6a0?style=for-the-badge" alt="Install in one command"></a>
   <img src="https://img.shields.io/badge/Claude_Code-plugin-d97706?style=for-the-badge" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/version-0.2.1-0d3b66?style=for-the-badge" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.2.1-0d3b66?style=for-the-badge" alt="Version 0.2.1">
+  <a href="#test-status-beta"><img src="https://img.shields.io/badge/status-beta%20%C2%B7%20testing-ffd166?style=for-the-badge" alt="Status: beta, in testing"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
 </p>
 <p align="center">
@@ -13,6 +14,8 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/macOS-14%2B%20via%20Freefall.app-000000?logo=apple&logoColor=white" alt="macOS 14+ via Freefall.app">
   <img src="https://img.shields.io/badge/built_on-Freefall%20v0.3.0-5ad1e6" alt="Built on Freefall v0.3.0">
+  <img src="https://img.shields.io/badge/works_with-your_Claude_Code_plan-d97706" alt="Works with your Claude Code plan">
+  <img src="https://img.shields.io/badge/API_key-not_needed-06d6a0" alt="No API key needed">
 </p>
 
 **FreeDive** is a [Claude Code](https://claude.com/claude-code) plugin that lets Claude **see your screen and use
@@ -20,7 +23,15 @@ your mouse and keyboard**. You ask in plain words ("open the Downloads folder an
 at a screenshot, plans a few steps, and FreeDive carries them out, through
 [Freefall](https://github.com/walidboulanouar/freefall)'s command grammar and safety gate.
 
-It runs on your **Claude Code subscription**: Claude itself does the planning, so FreeDive needs **no API key**.
+> [!TIP]
+> ### ✨ Works with your Claude Code plan — no API key
+> FreeDive runs on the **Claude Code plan you already have** (Pro, Max, Team, …). Claude itself looks at the
+> screen and plans every step inside your normal Claude Code session, so there is **no API key to create and no
+> separate model bill**. FreeDive only adds the local eyes, hands and brakes.
+>
+> Freefall on its own needs a model API key (or a local model) to plan. FreeDive hands that job to Claude Code.
+> For voice you can use FreeDive's on-device push-to-talk, or Claude's own **Talk to Claude** voice call in the
+> desktop app (beta on Pro, Max, Ultra and Team), which was tested driving FreeDive. See [Test status](#test-status-beta).
 
 > [!NOTE]
 > FreeDive is an independent project. It is **not affiliated with Freefall** or its author. It builds on
@@ -44,6 +55,7 @@ It runs on your **Claude Code subscription**: Claude itself does the planning, s
 - [Uninstall](#uninstall)
 - [Development](#development)
 - [Credits](#credits)
+- [Test status (beta)](#test-status-beta)
 
 ---
 
@@ -377,6 +389,24 @@ sequenceDiagram
 | **Privacy** | The microphone is open **only while you hold the key**. Audio never leaves the computer and is never saved |
 | **Try it** | `~/.local/share/freedive/venv/bin/freedive voice test` (hold the key, speak, see the transcript) |
 
+### Or talk to Claude itself (voice call)
+
+Claude Code's desktop app has its own voice call: the **Talk to Claude** button (five vertical bars) in the
+message box. Claude listens, **answers out loud** and passes your requests to the session, so it can use
+FreeDive's tools while you talk. Tested here: "look at my screen", "open my browser", "open YouTube and look for
+a kitten video", "scroll down a bit", "close the two YouTube tabs", "open Claude", "end the call".
+
+| | Claude's voice call | FreeDive push-to-talk |
+|---|---|---|
+| Conversation | natural back-and-forth, Claude's voice | one request at a time, system voice |
+| Recognition | very good | good, small slips (whisper:small) |
+| Where the audio goes | Anthropic's servers | stays on your computer |
+| Plans | beta on Pro, Max, Ultra, Team | any plan |
+| Start it | the Talk to Claude button | `/freedive:voice`, then hold Ctrl+Space |
+
+Do not run both at once: FreeDive's spoken `say` replies would talk over Claude. Approval prompts still appear
+on screen during a call.
+
 > [!NOTE]
 > **Why a listen loop and not "voice anywhere, any time"?** Claude Code has no stable way for a plugin to start a
 > new request in your conversation by itself (*Channels* do that, but they are a terminal-only research preview).
@@ -588,3 +618,53 @@ FREEDIVE_X11_LIVE=1 xvfb-run -a -s "-screen 0 1600x900x24" .venv/bin/pytest -q s
 - [python-xlib](https://github.com/python-xlib/python-xlib) for X11, [mss](https://github.com/BoboTiG/python-mss) for screenshots.
 
 FreeDive is released under the [MIT license](LICENSE). See [NOTICE.md](NOTICE.md) for third-party notices.
+
+---
+
+## Test status (beta)
+
+> [!WARNING]
+> **FreeDive is in beta, in a testing phase.** It has been tested on one real Linux desktop and in CI; Windows and
+> macOS have not been tested on real machines yet. It acts on your real computer: start in dry-run, keep **Esc**
+> in reach, and please report anything odd in the issues. Version **0.2.1**, last tested **2026-12-18**.
+
+### ✅ Tested on a real desktop (Linux, Cinnamon, X11), with Claude Code's desktop app
+
+| Area | What was tried | Result |
+|---|---|---|
+| Install | `./install.sh --voice`: venv, pinned Freefall, plugin registration, speech model, doctor | ✅ all checks green |
+| Seeing the screen | `/freedive:look` describes the screen | ✅ |
+| Drive | open Chrome, pick a profile (Claude asked which one), switch tabs, click into Google and type | ✅ |
+| Focus guard | the Claude app jumped in front mid-task | 🛠️ a typed word landed in Claude's message box in 0.1.0 (not sent); fixed in 0.1.1, focus is restored or the batch stops |
+| Takeover | the person moved the mouse during a batch | ✅ the batch paused, as designed |
+| Permissions up front | one question at the first call of a session | ✅ in 0.2.1 (a three-checkbox form in 0.2.0 was cancelled by the app before it showed) |
+| FreeDive voice | hold Ctrl+Space, "abra a pasta Downloads", release | ✅ transcribed on the computer in 1.8 s, folder opened, reply spoken aloud |
+| Claude's voice call | look at the screen, open the browser, YouTube search, scroll twice, close two tabs, back to Claude, end call | ✅ FreeDive's tools worked through the call |
+| Stop | `/freedive:stop`, back to dry-run | ✅ |
+
+### ✅ Tested automatically (CI on every push)
+
+| Job | Covers |
+|---|---|
+| Tests on Linux and Windows (Python 3.11, 3.12) | session, safety gate, approvals, focus guard, voice queue and stop words, MCP server end to end (fake screen and input) |
+| Linux engine on a virtual X server | real X11 backend: clicks, drag, scroll, typing `Olá, ação ç € ü!` into a real window, Esc twice, focus guard with a window manager, the Ctrl+Space grab |
+| Windows installer end to end | `install.cmd` on a clean Windows runner, environment, `FREEDIVE_PYTHON`, doctor |
+| Plugin files and shell scripts | plugin manifest, commands and skill front matter, shellcheck |
+
+Speech-to-text was also checked on Freefall's sample recordings (English, French, Arabic, stop words).
+
+### 🧪 Not tested yet
+
+- **Windows** on a real desktop (input, Esc twice, push-to-talk, the voice call).
+- **macOS** (FreeDive hands over to Freefall.app there).
+- **Wayland** (not supported: FreeDive refuses to drive and says how to switch to X11).
+- Claude Code in a **terminal** (CLI) instead of the desktop app.
+- Multiple monitors with different scaling.
+
+### Known limits
+
+- Recognition slips with `whisper:small` ("da Loads" for "Downloads"); `whisper:turbo` is more accurate.
+- Freefall's default speech model (`parakeet:v3`) can no longer be downloaded; FreeDive uses Whisper instead.
+- Typing text with spaces asks once per session, because FreeDive cannot see which field has focus.
+- Claude Code's voice call is a beta feature of the desktop app; its audio is processed by Anthropic.
+- Screenshots go to Claude as part of your conversation: close private windows first.

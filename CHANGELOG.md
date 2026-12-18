@@ -2,6 +2,10 @@
 
 ## 0.2.1 — 2026-12-18
 
+- Docs: README "Test status (beta)" section with what was tested on a real Linux desktop and in CI, what is not
+  tested yet and known limits; a "works with your Claude Code plan" callout; how to use Claude's own voice call
+  with FreeDive.
+
 - The up-front permissions are now **one yes/no question** ("allow all three for this session?"). Claude Code's
   desktop app cancelled the three-checkbox form before it was shown. Declining falls back to asking each
   permission when needed; a cancelled or unseen question is asked again on the next call (twice at most).
