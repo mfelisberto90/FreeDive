@@ -1,7 +1,7 @@
 {
   "name": "freedive",
-  "version": "0.1.1",
-  "description": "Let Claude see your screen and use your mouse and keyboard on Linux (X11), Windows and macOS, with Freefall's command grammar and safety gate, dry-run first, approval prompts and Esc twice to stop.",
+  "version": "0.2.0",
+  "description": "Let Claude see your screen and use your mouse and keyboard on Linux (X11), Windows and macOS, with Freefall's command grammar and safety gate: push-to-talk voice, one permissions form up front, dry-run first and Esc twice to stop.",
   "author": {
     "name": "mfelisberto90",
     "url": "https://github.com/mfelisberto90"

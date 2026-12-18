@@ -294,3 +294,29 @@ def test_observe_in_drive_restores_the_target_window():
     p.steal_focus(9, "Claude")
     meta, _ = s.observe()
     assert p.front == 2 and meta["window_in_front"] == "Web browser"
+
+
+def test_freedive_pressing_the_talk_key_itself_is_flagged():
+    from freedive.voice import FakeHotkey
+
+    p, s = make()
+    s.observe()
+    drive(s)
+
+    class V:
+        hotkey = FakeHotkey("ctrl+space")
+
+    s.voice = V()
+    seen = []
+    original = p._post
+
+    def record(e):
+        seen.append(s.pressing_talk_key)
+        original(e)
+
+    p._post = record
+    run(s.act(["press control+space"], yes))
+    assert seen and all(seen)
+    seen.clear()
+    run(s.act(["press control+t", "click 5 5"], never_asked))
+    assert seen and not any(seen)

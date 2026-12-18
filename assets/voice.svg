@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="1200" height="260" role="img" aria-labelledby="t d">
+  <title id="t">FreeDive voice</title>
+  <desc id="d">Hold Ctrl+Space and speak, the speech is transcribed on your computer, Claude acts on the screen, and FreeDive says the result out loud.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1f3a"/>
+      <stop offset="1" stop-color="#0d3b66"/>
+    </linearGradient>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#9be7f5"/>
+    </marker>
+    <style>
+      .t { font: 700 19px Inter, Segoe UI, Helvetica, Arial, sans-serif; fill: #ffffff; }
+      .b { font: 400 14px Inter, Segoe UI, Helvetica, Arial, sans-serif; fill: #cfeff7; }
+      .k { font: 700 15px ui-monospace, SFMono-Regular, Consolas, monospace; fill: #0b1f3a; }
+      .q { font: italic 500 14px Inter, Segoe UI, Helvetica, Arial, sans-serif; fill: #ffd166; }
+      .e { stroke: #9be7f5; stroke-width: 2.5; fill: none; marker-end: url(#ar); }
+      .c { fill: #13315c; stroke: #5ad1e6; stroke-opacity: .55; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="1200" height="260" rx="16" fill="url(#bg)"/>
+
+  <!-- 1 keys + mic -->
+  <g transform="translate(30 40)">
+    <rect class="c" width="250" height="180" rx="14"/>
+    <rect x="22" y="26" width="70" height="40" rx="8" fill="#e8f7fb"/><text x="57" y="52" text-anchor="middle" class="k">Ctrl</text>
+    <text x="104" y="53" class="t">+</text>
+    <rect x="124" y="26" width="104" height="40" rx="8" fill="#e8f7fb"/><text x="176" y="52" text-anchor="middle" class="k">Space</text>
+    <text x="22" y="98" class="t">Hold &amp; speak</text>
+    <text x="22" y="124" class="q">"abre o Chrome e</text>
+    <text x="22" y="144" class="q">pesquisa skydive"</text>
+    <g transform="translate(200 120)" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round">
+      <rect x="-9" y="-22" width="18" height="30" rx="9" fill="#ffd166" stroke="none"/>
+      <path d="M-16 0 a16 16 0 0 0 32 0"/><path d="M0 16 v10"/>
+    </g>
+  </g>
+  <!-- 2 local STT -->
+  <g transform="translate(330 40)">
+    <rect class="c" width="250" height="180" rx="14"/>
+    <text x="22" y="44" class="t">On your computer</text>
+    <text x="22" y="72" class="b">Freefall's Whisper speech-to-text</text>
+    <text x="22" y="94" class="b">no key · nothing uploaded · ~2 s</text>
+    <g transform="translate(22 118)" fill="#5ad1e6">
+      <rect x="0" y="14" width="6" height="12" rx="3"/><rect x="12" y="6" width="6" height="28" rx="3"/>
+      <rect x="24" y="0" width="6" height="40" rx="3"/><rect x="36" y="9" width="6" height="22" rx="3"/>
+      <rect x="48" y="3" width="6" height="34" rx="3"/><rect x="60" y="12" width="6" height="16" rx="3"/>
+      <rect x="72" y="7" width="6" height="26" rx="3"/><rect x="84" y="15" width="6" height="10" rx="3"/>
+    </g>
+    <text x="130" y="145" class="b">🔒 local</text>
+  </g>
+  <!-- 3 Claude acts -->
+  <g transform="translate(630 40)">
+    <rect class="c" width="250" height="180" rx="14"/>
+    <text x="22" y="44" class="t">Claude acts</text>
+    <text x="22" y="72" class="b">observe → act, with the</text>
+    <text x="22" y="94" class="b">safety gate and focus guard</text>
+    <g transform="translate(40 112)">
+      <rect width="170" height="50" rx="8" fill="#0b2545" stroke="#5ad1e6" stroke-opacity=".6"/>
+      <rect x="14" y="16" width="110" height="18" rx="9" fill="#e8f7fb"/>
+      <text x="22" y="30" font-family="Inter, Arial" font-size="12" fill="#0b1f3a">skydive</text>
+      <path d="M132 18 l0 22 l6 -5 l5 9 l5 -2 l-5 -9 l8 0 z" fill="#fff" stroke="#0b1f3a" stroke-width="1.5"/>
+    </g>
+  </g>
+  <!-- 4 speaks back -->
+  <g transform="translate(930 40)">
+    <rect class="c" width="240" height="180" rx="14"/>
+    <text x="22" y="44" class="t">Says it out loud</text>
+    <text x="22" y="72" class="b">"Done: searched skydive."</text>
+    <g transform="translate(26 102)" fill="none" stroke="#06d6a0" stroke-width="3" stroke-linecap="round">
+      <path d="M0 14 h12 l14 -12 v44 l-14 -12 h-12 z" fill="#06d6a0" stroke="none"/>
+      <path d="M36 14 a14 14 0 0 1 0 20"/><path d="M44 6 a24 24 0 0 1 0 36"/>
+    </g>
+    <text x="96" y="122" class="b">Say <tspan class="q">"pare"</tspan></text>
+    <text x="96" y="142" class="b">to stop at once</text>
+  </g>
+  <path class="e" d="M282 130 H326"/>
+  <path class="e" d="M582 130 H626"/>
+  <path class="e" d="M882 130 H926"/>
+</svg>

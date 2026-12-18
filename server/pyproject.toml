@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "freedive"
-version = "0.1.1"
+version = "0.2.0"
 description = "FreeDive: let Claude Code see your screen and drive your mouse and keyboard, built on Freefall's command grammar and safety gate"
 readme = "README.md"
 license = "MIT"
@@ -26,6 +26,12 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest==8.4.2"]
+# Voice: Freefall's microphone (sounddevice) and on-device speech-to-text
+# (onnx-asr, ONNX Runtime) extras, same pinned commit. The speech model itself
+# is fetched by `freedive voice install` (hash-checked by Freefall).
+voice = [
+  "freefall[voice,local-stt] @ git+https://github.com/walidboulanouar/freefall@8fc22dd0255aebf05d1aa777dd2920ebdcdd472a",
+]
 
 [project.scripts]
 freedive = "freedive.cli:main"

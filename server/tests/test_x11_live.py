@@ -202,3 +202,22 @@ def _has_wm(platform) -> bool:
     """An EWMH window manager announces itself with _NET_SUPPORTING_WM_CHECK on the root window."""
     prop = platform.root.get_full_property(platform.d.intern_atom("_NET_SUPPORTING_WM_CHECK"), 0)
     return bool(prop and prop.value)
+
+
+def test_talk_key_is_grabbed_and_reports_press_and_release(platform):
+    if not shutil.which("xdotool"):
+        pytest.skip("xdotool presses the talk key in this test")
+    from freedive.voice import X11Hotkey
+
+    events = []
+    hk = X11Hotkey("ctrl+space")
+    hk.start(lambda: events.append("down"), lambda: events.append("up"))
+    try:
+        subprocess.run(["xdotool", "keydown", "ctrl+space"], check=True)
+        time.sleep(0.6)  # held: X auto-repeat must not produce extra presses
+        subprocess.run(["xdotool", "keyup", "space"], check=True)
+        subprocess.run(["xdotool", "keyup", "ctrl"], check=True)
+        time.sleep(0.3)
+    finally:
+        hk.stop()
+    assert events == ["down", "up"]

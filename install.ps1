@@ -6,6 +6,8 @@ FreeDive installer for Windows 10 and 11.
   .\install.cmd -Doctor       only run the checks
   .\install.cmd -Uninstall    remove FreeDive's environment (and the plugin, if registered)
   .\install.cmd -Yes          answer yes to every question
+  .\install.cmd -Voice        also set up voice (push-to-talk, speech-to-text on this computer)
+  .\install.cmd -NoVoice      skip the voice question
 
 No administrator rights. Everything goes into %LOCALAPPDATA%\FreeDive (or $env:FREEDIVE_HOME).
 It sets one user environment variable, FREEDIVE_PYTHON, so Claude Code can start FreeDive.
@@ -15,7 +17,9 @@ param(
   [switch]$NoPlugin,
   [switch]$Doctor,
   [switch]$Uninstall,
-  [switch]$Yes
+  [switch]$Yes,
+  [switch]$Voice,
+  [switch]$NoVoice
 )
 # Continue, not Stop: in Windows PowerShell 5.1 a native command writing to a
 # redirected stderr would otherwise abort the script. Exit codes are checked instead.
@@ -108,6 +112,25 @@ if (-not (Has 'git')) { Die 'git is needed to fetch the pinned Freefall release.
 if ($LASTEXITCODE -ne 0) { Die 'pip install failed (see the messages above)' }
 Ok "freedive $(& $PyVenv -m freedive version)"
 
+# 2b. Voice (optional) -------------------------------------------------------------
+$WantVoice = $Voice
+if (-not $Voice -and -not $NoVoice) {
+  & $PyVenv -c "import sounddevice, onnx_asr" 2>$null
+  if ($LASTEXITCODE -eq 0) { $WantVoice = $true }
+  elseif (Ask 'Set up voice? Hold Ctrl+Space anywhere and speak; speech is transcribed on this computer (downloads about 250 MB)') { $WantVoice = $true }
+}
+if ($WantVoice) {
+  Step 'Setting up voice'
+  & $PyVenv -m pip install --quiet --disable-pip-version-check --upgrade "$(Join-Path $RepoDir 'server')[voice]"
+  if ($LASTEXITCODE -ne 0) { Warn 'voice packages failed to install (see the messages above)' }
+  else {
+    Ok 'voice packages installed'
+    & $PyVenv -m freedive voice install
+    if ($LASTEXITCODE -eq 0) { Ok 'speech model ready (nothing leaves this computer to transcribe)' }
+    else { Warn "the speech model did not download. Try later: $PyVenv -m freedive voice install" }
+  }
+}
+
 # 3. Let Claude Code find it --------------------------------------------------------
 [Environment]::SetEnvironmentVariable('FREEDIVE_PYTHON', $PyVenv, 'User')
 $env:FREEDIVE_PYTHON = $PyVenv
@@ -139,5 +162,6 @@ Write-Host ''
 Write-Host 'Done. Close and reopen Claude Code (it must see FREEDIVE_PYTHON), then try:' -ForegroundColor Green
 Write-Host '  /freedive:look                           what is on my screen?'
 Write-Host '  /freedive:do open the Downloads folder   plan it in dry-run, then ask to drive'
+Write-Host '  /freedive:voice                          hands-free: hold Ctrl+Space and speak'
 Write-Host ''
 Write-Host 'Stop at any time: press Esc twice. Touching the mouse or keyboard pauses FreeDive.'

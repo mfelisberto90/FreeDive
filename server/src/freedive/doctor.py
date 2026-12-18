@@ -99,12 +99,49 @@ def checks() -> list[dict]:
         "Drive mode stays off until this works" if monitor.error else "",
     )
     monitor.stop()
+    voice_checks(add)
     add(
         OK,
         "Drive approval",
         "pre-approved (FREEDIVE_ALLOW_DRIVE=1)" if os.environ.get("FREEDIVE_ALLOW_DRIVE") == "1" else "asked in Claude Code each session",
     )
     return out
+
+
+def voice_checks(add) -> None:
+    """Voice is optional: problems are warnings, never failures."""
+    try:
+        from freefall.audio import local_speech
+    except ImportError:
+        add(WARN, "Voice", "not installed (optional)", "re-run the installer with --voice (Windows: -Voice)")
+        return
+    try:
+        import sounddevice as sd
+
+        device = sd.query_devices(kind="input")
+        add(OK, "Microphone", str(device.get("name", "default input")))
+    except Exception as exc:
+        add(WARN, "Microphone", f"not available: {exc}", "plug in or enable a microphone")
+    from .voice import DEFAULT_MODEL, VoiceError, make_hotkey, pretty
+
+    spec = os.environ.get("FREEDIVE_VOICE_MODEL", DEFAULT_MODEL)
+    problem = local_speech.problem(spec) if spec in local_speech.MODELS else f"unknown model {spec}"
+    add(
+        WARN if problem else OK,
+        "Speech model",
+        problem or f"{spec} (on this computer, nothing is sent)",
+        f"freedive voice install {spec}" if problem else "",
+    )
+    key = os.environ.get("FREEDIVE_VOICE_KEY", "ctrl+space")
+    try:
+        hk = make_hotkey(key)
+        hk.start(lambda: None, lambda: None)
+        hk.stop()
+        add(OK, "Talk key", f"{pretty(key)} is free")
+    except VoiceError as exc:
+        add(WARN, "Talk key", str(exc))
+    except Exception as exc:
+        add(WARN, "Talk key", f"could not check: {exc}")
 
 
 def run(as_json: bool = False) -> int:

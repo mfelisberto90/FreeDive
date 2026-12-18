@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 — 2026-12-18
+
+- **Voice.** Hold Ctrl+Space in any app, speak, let go: speech is transcribed on the computer with Freefall's
+  on-device speech-to-text (default `whisper:small`), and the new `listen` tool hands it to Claude.
+  `/freedive:voice` runs a hands-free loop (listen, act, answer out loud, listen). Stop words said on their own
+  ("pare", "para", "stop", ...) halt the running batch. `say`/`done` lines are spoken when voice is on.
+  Push-to-talk uses an X11 key grab on Linux and RegisterHotKey on Windows.
+- **Permissions up front.** The first FreeDive call of a session shows one form: Drive, typing without asking,
+  voice. Nothing else interrupts afterwards, except risky steps the safety gate flags.
+- `/freedive:do` and `/freedive:voice` pre-approve FreeDive's tools in Claude Code.
+- `freedive voice install | test | models`; doctor checks the microphone, the speech model and the talk key;
+  installers take `--voice` / `-Voice`.
+- Freefall's default `parakeet:v3` (and `canary`) model revisions were removed from Hugging Face, so their
+  hash-checked download fails; FreeDive uses `whisper:small`, which still matches.
+
 ## 0.1.1 — 2026-12-18
 
 - **Focus guard.** FreeDive remembers the window its actions go to and, before every click or key, brings it back

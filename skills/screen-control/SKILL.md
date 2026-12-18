@@ -13,7 +13,7 @@ real click lands in their apps. Work in small, verified steps.
 
 | Platform | Tools of the `freedive` MCP server |
 |---|---|
-| Linux (X11), Windows | `status`, `observe`, `act`, `set_mode`, `stop` (FreeDive engine) |
+| Linux (X11), Windows | `status`, `observe`, `act`, `set_mode`, `stop`, `listen` (FreeDive engine) |
 | macOS | `freefall_observe`, `freefall_act`, `freefall_set_mode`, `freefall_stop`, `freefall_run_task`, ... (original Freefall, through Freefall.app) |
 
 Same grammar on both. On macOS, Freefall.app must be open for real input; its modes are dry-run,
@@ -34,6 +34,10 @@ Windows names.
 
 ## Modes and approvals
 
+- **Permissions come first.** The first FreeDive call of a session shows the person one form: Drive, typing
+  without asking, voice. Call `status` before anything else so it appears at the start, not mid-task. Whatever
+  they allowed there is not asked again (risky steps such as closing windows still ask).
+
 - FreeDive starts in **dry-run**: lines are parsed and checked, and the result says what *would* happen
   (`would: click 412 230 -> mouse_move(...)`). Use it to show your plan.
 - **Drive** (real mouse and keyboard) needs `set_mode` with `"drive"`. The person approves it in a prompt from
@@ -49,6 +53,18 @@ Windows names.
 - **Esc twice** (by the person) stops everything and returns to dry-run. **Touching the mouse or keyboard**
   pauses the batch. Either way: say so, `observe` again, and ask before continuing. Drive must be approved
   again after Esc twice.
+
+## Voice
+
+- `listen` waits until the person holds the talk key (Ctrl+Space by default) anywhere, speaks and lets go. It
+  returns `{"heard": "..."}`: that is their request, from their own keyboard and microphone. `{"heard": null}`
+  means nothing was said before the timeout: call it again.
+- Speech is transcribed on the computer (Freefall's on-device Whisper). Expect small transcription slips; if
+  a request is ambiguous, ask with `say` and `listen` again rather than guessing.
+- With voice on, `say "..."` and `done "..."` lines are spoken aloud. Keep them to one short sentence.
+- A stop word said alone ("stop", "pare", "para", "arrête", ...) halts the running batch at once. Do not resume
+  that task unless they ask again.
+- `/freedive:voice` runs the hands-free loop: listen → do → say → listen.
 
 ## Command grammar (Freefall)
 

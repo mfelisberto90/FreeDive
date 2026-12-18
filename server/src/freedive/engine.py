@@ -136,6 +136,13 @@ class Session:
         # The window actions go to (see the module docstring); None: unknown.
         self.focus: int | None = None
         self.focus_title = ""
+        # Voice (voice.Voice) once the person allowed it; `say` lines are spoken then.
+        self.voice = None
+        self.speak_replies = False
+        # True while FreeDive itself presses the talk key combination.
+        self.pressing_talk_key = False
+        # First-use permissions form: asked once per session.
+        self.onboarded = False
         self.acting = False
         self.lock = asyncio.Lock()
         self._release_lock = threading.Lock()
@@ -151,6 +158,13 @@ class Session:
         self.mode = "dry-run"
         self.drive_granted = False
         self.remembered.clear()
+        self._release_held()
+
+    def halt(self, reason: str) -> None:
+        """Stop now (a spoken stop word): the batch ends at the next event,
+        held input is released, and acting again needs a fresh screenshot.
+        Unlike Esc twice, Drive stays approved."""
+        self.paused = reason
         self._release_held()
 
     def _release_held(self) -> list[str]:
@@ -174,6 +188,8 @@ class Session:
             "held": self.held.describe(),
             "platform": self.platform.describe(),
             "max_width": self.max_edge,
+            "voice": self.voice.status() if self.voice else None,
+            "typing_without_asking": "the focused element is unknown" in self.remembered,
         }
 
     def _pick_display(self, wanted: int | None) -> tuple[DisplayGeometry, list[DisplayGeometry]]:
@@ -301,7 +317,9 @@ class Session:
     async def _one(self, cmd: Command, held, live, shot, result: ActResult, confirm: Confirm) -> str | None:
         verb = cmd.verb
         if verb in NOTE_VERBS:
-            result.lines.append(f"{verb}: {cmd.args.get('text', '')}")
+            text = cmd.args.get("text", "")
+            spoken = verb in ("say", "done") and self.speak_replies and _speak(text)
+            result.lines.append(f"{verb}: {text}" + (" (spoken)" if spoken else ""))
             return None
         if verb in UNSUPPORTED or verb.startswith("el_") or (verb not in INPUT_VERBS and verb != "open"):
             reason = UNSUPPORTED.get(verb, f"{verb} is not supported by FreeDive")
@@ -358,9 +376,26 @@ class Session:
             described = "; ".join(describe(e) for e in events) or "no input"
             result.lines.append(f"would: {cmd.raw} -> {described}")
             return None
+        self.pressing_talk_key = self._is_talk_key(cmd)
+        try:
+            return await self._post_events(cmd, events, result, verb)
+        finally:
+            self.pressing_talk_key = False
+
+    def _is_talk_key(self, cmd: Command) -> bool:
+        if self.voice is None or cmd.verb not in ("press", "hold"):
+            return False
+        names = {"control": "control", "alt": "option", "shift": "shift", "super": "cmd"}
+        keys = set(cmd.args.get("keys") or [cmd.args.get("key")])
+        hk = self.voice.hotkey
+        return hk.key in keys and {names[m] for m in hk.mods} <= keys
+
+    async def _post_events(self, cmd: Command, events, result: ActResult, verb: str) -> str | None:
         for n, e in enumerate(events):
             if self.killswitch.stopped:
                 return self.paused or "Esc pressed twice"
+            if self.paused:  # a spoken stop word
+                return self.paused
             if self.took_over_at and self.took_over_at >= self.act_started:
                 self._release_held()
                 return "you used the mouse or keyboard, so FreeDive paused. Observe again to continue"
@@ -383,6 +418,12 @@ class Session:
         result.lines.append(f"ok: {cmd.raw}")
         result.executed += 1
         return None
+
+
+def _speak(text: str) -> bool:
+    from .voice import speak
+
+    return speak(text)
 
 
 def describe(e) -> str:

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#install"><img src="https://img.shields.io/badge/install-one_command-06d6a0?style=for-the-badge" alt="Install in one command"></a>
   <img src="https://img.shields.io/badge/Claude_Code-plugin-d97706?style=for-the-badge" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/version-0.1.1-0d3b66?style=for-the-badge" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.2.0-0d3b66?style=for-the-badge" alt="Version 0.1.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
 </p>
 <p align="center">
@@ -35,6 +35,8 @@ It runs on your **Claude Code subscription**: Claude itself does the planning, s
 - [Platform support](#platform-support)
 - [Install](#install)
 - [Use it](#use-it)
+- [Voice](#voice)
+- [Permissions: asked once, up front](#permissions-asked-once-up-front)
 - [Safety](#safety)
 - [Tools and commands reference](#tools-and-commands-reference)
 - [Configuration](#configuration)
@@ -49,21 +51,28 @@ It runs on your **Claude Code subscription**: Claude itself does the planning, s
 
 <table>
 <tr>
-<td width="33%" valign="top">
+<td width="25%" valign="top">
 
 ### 👀 Eyes
 `observe` takes a screenshot of the display your pointer is on, scaled to 1280 px, and hands it to Claude
 together with its size and where the pointer is. Nothing is saved to disk.
 
 </td>
-<td width="33%" valign="top">
+<td width="25%" valign="top">
 
 ### 🖱️ Hands
 `act` runs Freefall command lines such as `click 412 230`, `type "hello"` and `press control+t`. Claude's
 screenshot pixels become screen coordinates, multi-monitor and HiDPI aware.
 
 </td>
-<td width="33%" valign="top">
+<td width="25%" valign="top">
+
+### 🎙️ Voice
+Hold **Ctrl+Space** in any app, speak, let go. Speech is transcribed **on your computer** and Claude does it.
+Say **"pare"** to stop. Replies are spoken back.
+
+</td>
+<td width="25%" valign="top">
 
 ### 🛑 Brakes
 **Dry-run first**. Drive only after **you** approve it. Risky lines **ask you**. Dangerous ones are
@@ -75,9 +84,10 @@ screenshot pixels become screen coordinates, multi-monitor and HiDPI aware.
 
 | | |
 |---|---|
-| 💬 **Slash commands** | `/freedive:look`, `/freedive:do`, `/freedive:stop`, `/freedive:setup`, `/freedive:doctor` |
+| 💬 **Slash commands** | `/freedive:look`, `/freedive:do`, `/freedive:voice`, `/freedive:stop`, `/freedive:setup`, `/freedive:doctor` |
 | 🧠 **Skill** | `screen-control` teaches Claude the observe → act loop, the grammar and when to hand back to you |
-| 🔌 **MCP server** | `freedive`: `status`, `observe`, `act`, `set_mode`, `stop` |
+| 🔌 **MCP server** | `freedive`: `status`, `observe`, `act`, `set_mode`, `stop`, `listen` |
+| ✅ **One permissions form** | the first use in a session asks for Drive, typing and voice at once, then gets out of your way |
 | 🧰 **Installers** | `install.sh` (Linux, macOS) and `install.cmd` (Windows): no sudo, no admin |
 | 🩺 **Doctor** | `freedive doctor` checks capture, input and the kill switch, and tells you the fix in plain words |
 
@@ -189,7 +199,7 @@ The installer sets up the engine **and** registers the plugin with Claude Code.
 
 ```bash
 git clone https://github.com/mfelisberto90/FreeDive.git
-cd FreeDive && ./install.sh
+cd FreeDive && ./install.sh --voice
 ```
 
 </td>
@@ -197,14 +207,15 @@ cd FreeDive && ./install.sh
 
 ```powershell
 git clone https://github.com/mfelisberto90/FreeDive.git
-cd FreeDive; .\install.cmd
+cd FreeDive; .\install.cmd -Voice
 ```
 
 </td>
 </tr>
 </table>
 
-Then **restart Claude Code** and type `/freedive:look`.
+Then **restart Claude Code** and type `/freedive:look`, or `/freedive:voice` to talk to it.
+Leave out `--voice` / `-Voice` to skip voice (the installer then asks; voice downloads about 250 MB).
 
 > This repository is private: `git clone` works once you are signed in to GitHub on that computer
 > (`gh auth login`, or Git Credential Manager on Windows).
@@ -328,6 +339,84 @@ Full reference with every key name and limit: [skills/screen-control/references/
 
 ---
 
+## Voice
+
+<p align="center"><img src="assets/voice.svg" alt="Hold Ctrl+Space, speak, let go: on-device speech-to-text, Claude acts, FreeDive answers out loud" width="100%"></p>
+
+Type `/freedive:voice` once. From then on, in **any** app:
+
+1. **Hold Ctrl+Space** and say what you want: *"abre o Chrome e pesquisa skydive"*.
+2. **Let go.** A notification shows what was heard. The words are transcribed **on your computer** with
+   Freefall's on-device Whisper (no key, nothing uploaded) and go to Claude as your request.
+3. Claude does it on screen and **says the result out loud** (`spd-say` on Linux, SAPI on Windows).
+4. Say **"pare"**, **"para"** or **"stop"** on its own at any time: the running batch stops at once.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant FD as FreeDive (local)
+    participant Claude as Claude Code
+    participant OS as Your desktop
+    Claude->>FD: listen (waits)
+    You->>FD: hold Ctrl+Space · "open the Downloads folder" · release
+    FD->>FD: Whisper on this computer (~2 s)
+    FD-->>Claude: {"heard": "open the Downloads folder"}
+    Claude->>FD: observe / act ["open \"Downloads\"", "say \"Downloads is open\""]
+    FD->>OS: opens the folder
+    FD-->>You: 🔊 "Downloads is open"
+    Claude->>FD: listen (waits for the next one)
+```
+
+| | |
+|---|---|
+| **Talk key** | Ctrl+Space (the same as Freefall). Change it with `FREEDIVE_VOICE_KEY`, e.g. `super+space` |
+| **Speech model** | `whisper:small` (250 MB, ~2 s per request on a laptop CPU). `whisper:turbo` (1.1 GB) is more accurate: `freedive voice install whisper:turbo` and `FREEDIVE_VOICE_MODEL=whisper:turbo` |
+| **Languages** | detected automatically (Portuguese, English, Spanish, French, …). Force one with `FREEDIVE_VOICE_LANGUAGE=pt` |
+| **Stop words** | Freefall's list, whole utterance only: "pare", "para", "parar", "stop", "arrête", "توقف", … ("pare de rolar" is a request, not a stop) |
+| **Privacy** | The microphone is open **only while you hold the key**. Audio never leaves the computer and is never saved |
+| **Try it** | `~/.local/share/freedive/venv/bin/freedive voice test` (hold the key, speak, see the transcript) |
+
+> [!NOTE]
+> **Why a listen loop and not "voice anywhere, any time"?** Claude Code has no stable way for a plugin to start a
+> new request in your conversation by itself (*Channels* do that, but they are a terminal-only research preview).
+> So `/freedive:voice` keeps Claude listening: it waits in `listen`, acts, and listens again. Stop the loop
+> with Esc in Claude Code, or by saying *"sair"* / *"that's all"*.
+
+> [!NOTE]
+> Freefall v0.3.0 defaults to the `parakeet:v3` model, but the revision it pins has since been removed from
+> Hugging Face (and so has `canary`). Freefall refuses files that do not match its hashes, so FreeDive defaults
+> to `whisper:small`, which still matches.
+
+---
+
+## Permissions: asked once, up front
+
+The **first** time FreeDive is used in a session (any command, or Claude calling `status`), Claude Code shows
+**one form**:
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│ FreeDive — permissions for this session                              │
+│                                                                      │
+│ ☐ Mouse and keyboard (Drive)   Esc twice stops it; the mouse pauses  │
+│ ☐ Type without asking          FreeDive can't see which field has    │
+│                                focus, so typing text with spaces asks│
+│ ☐ Voice                        listen while you hold Ctrl+Space      │
+│                                                     [Decline] [Allow]│
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+Tick what you allow and the task runs without interruptions. What still asks, every time: **risky steps**
+that Freefall's safety gate flags (closing a window, shortcuts that send, deleting). **Esc twice** revokes Drive
+(asked again next time); `/freedive:stop` goes back to dry-run.
+
+The `/freedive:do` and `/freedive:voice` commands also pre-approve FreeDive's own tools, so Claude Code does not
+ask "Allow tool?" for each `observe` or `act`. To allow them everywhere, add this rule with `/permissions`:
+`mcp__plugin_freedive_freedive__*`.
+
+---
+
 ## Safety
 
 FreeDive acts on **your real computer**. It is built to fail closed.
@@ -364,6 +453,7 @@ Also see [SECURITY.md](SECURITY.md).
 | `act` | `lines` (≤ 25 command lines), `observe_after?` (default `true`) | one result per line (`ok:` / `would:` / `STOPPED:`), then a fresh screenshot |
 | `set_mode` | `mode`: `"dry-run"` or `"drive"` | `{mode}`; Drive asks you first |
 | `stop` | — | releases held input, back to dry-run |
+| `listen` | `timeout_s?` (default 120, max 600) | `{"heard": "..."}` when you spoke while holding the talk key, else `{"heard": null}`. Asks for the microphone if voice is off |
 
 On macOS the same server name exposes Freefall's own tools: `freefall_observe`, `freefall_act`,
 `freefall_run_task`, `freefall_task_status`, `freefall_tasks`, `freefall_decide`, `freefall_point`,
@@ -377,6 +467,7 @@ On macOS the same server name exposes Freefall's own tools: `freefall_observe`, 
 | `/freedive:doctor` | run the checks and explain every problem |
 | `/freedive:look [question]` | screenshot and describe, or answer the question |
 | `/freedive:do <task>` | do a task: dry-run plan, Drive with your approval, verify each step |
+| `/freedive:voice [task]` | hands-free loop: hold Ctrl+Space, speak, Claude does it and answers out loud |
 | `/freedive:stop` | stop now |
 
 ---
@@ -393,6 +484,10 @@ Set these in your environment **before** starting Claude Code.
 | `FREEDIVE_PYTHON` | `python3` | Python that starts the launcher (the Windows installer sets it) |
 | `FREEDIVE_ENGINE` | `freefall` on macOS | `freedive` uses FreeDive's engine on macOS (only with `FREEDIVE_FAKE=1` for now) |
 | `FREEDIVE_FAKE` | unset | `1` uses a fake screen and records input instead of sending it: for demos and tests |
+| `FREEDIVE_VOICE_KEY` | `ctrl+space` | the push-to-talk key (`ctrl`, `alt`, `shift`, `super` + a key) |
+| `FREEDIVE_VOICE_MODEL` | `whisper:small` | on-device speech model (`freedive voice models` lists them) |
+| `FREEDIVE_VOICE_LANGUAGE` | detect | force a language, e.g. `pt` |
+| `FREEDIVE_SPEAK` | `1` | `0` turns off spoken replies |
 
 ---
 
@@ -412,6 +507,10 @@ Set these in your environment **before** starting Claude Code.
 | Windows: `SendInput failed … (UIPI)` | The target window runs as administrator. Windows blocks input into it from a normal process |
 | Windows: `py`/`python` not found | Re-run `install.cmd` and accept the winget offer, or install Python 3.12 from python.org with "Add to PATH" |
 | The installer cannot clone Freefall | It needs `git` and access to github.com |
+| "Ctrl+Space is already used by another program" | Pick another key: `FREEDIVE_VOICE_KEY=super+space`, then restart Claude Code |
+| Voice hears nothing | Check the microphone in your sound settings; run `freedive voice test`; hold the keys **while** you speak |
+| "No module named sounddevice/onnx_asr" or no speech model | Re-run the installer with `--voice` (Windows: `-Voice`), or `freedive voice install` |
+| Linux: "PortAudio library not found" | `sudo apt install libportaudio2` |
 
 Run `/freedive:doctor` (or `./install.sh --doctor`, `install.cmd -Doctor`) for a full check.
 

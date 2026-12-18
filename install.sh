@@ -6,6 +6,8 @@
 #   ./install.sh --doctor      only run the checks
 #   ./install.sh --uninstall   remove FreeDive's environment (and the plugin, if registered)
 #   ./install.sh --yes         answer yes to every question
+#   ./install.sh --voice       also set up voice (push-to-talk, speech-to-text on this computer)
+#   ./install.sh --no-voice    skip the voice question
 #
 # No sudo. Everything goes into one folder you own:
 #   Linux: ${XDG_DATA_HOME:-~/.local/share}/freedive     macOS: ~/Library/Application Support/FreeDive
@@ -14,15 +16,18 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN=true
+VOICE=ask
 YES=false
 ACTION=install
 for arg in "$@"; do
   case "$arg" in
     --no-plugin) PLUGIN=false ;;
+    --voice) VOICE=yes ;;
+    --no-voice) VOICE=no ;;
     --yes|-y) YES=true ;;
     --doctor) ACTION=doctor ;;
     --uninstall) ACTION=uninstall ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $arg (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -125,6 +130,38 @@ printf '  installing FreeDive and Freefall v0.3.0 (pinned), this can take a minu
 "$PY_VENV" -m pip install --quiet --disable-pip-version-check --upgrade "$REPO_DIR/server"
 ok "freedive $("$PY_VENV" -m freedive version)"
 
+# 3b. Voice (optional) --------------------------------------------------------------
+if [ "$VOICE" = ask ]; then
+  if "$PY_VENV" -c 'import sounddevice, onnx_asr' >/dev/null 2>&1; then
+    VOICE=yes  # already set up: keep it up to date
+  elif [ "$OS" = Linux ] && ask "Set up voice? Hold Ctrl+Space anywhere and speak; speech is transcribed on this computer (downloads about 250 MB)"; then
+    VOICE=yes
+  else
+    VOICE=no
+  fi
+fi
+if [ "$VOICE" = yes ]; then
+  step "Setting up voice"
+  if [ "$OS" = Darwin ]; then
+    warn "on macOS, use Freefall.app's own voice (FreeDive hands the Mac over to Freefall)"
+  else
+    # Read the list first: `ldconfig -p | grep -q` fails under pipefail when grep exits early.
+    LIBS="$(ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null || true)"
+    case "$LIBS" in
+      *libportaudio.so.2*) ok "PortAudio found" ;;
+      *) warn "the PortAudio library is missing. On Debian, Ubuntu or Mint: sudo apt install libportaudio2" ;;
+    esac
+    printf '  installing the microphone and speech-to-text packages...\n'
+    "$PY_VENV" -m pip install --quiet --disable-pip-version-check --upgrade "$REPO_DIR/server[voice]"
+    ok "voice packages installed"
+    if "$PY_VENV" -m freedive voice install; then
+      ok "speech model ready (nothing leaves this computer to transcribe)"
+    else
+      warn "the speech model did not download. Try later: $PY_VENV -m freedive voice install"
+    fi
+  fi
+fi
+
 # 4. macOS: the original Freefall app -------------------------------------------
 if [ "$OS" = Darwin ]; then
   step "Freefall for Mac"
@@ -169,6 +206,7 @@ ${G}${B}Done.${N} Restart Claude Code (or run /mcp to reconnect), then try:
 
   ${B}/freedive:look${N}                           what is on my screen?
   ${B}/freedive:do${N} open the Downloads folder   plan it in dry-run, then ask to drive
+  ${B}/freedive:voice${N}                          hands-free: hold Ctrl+Space and speak
 
 ${B}Stop at any time:${N} press ${B}Esc twice${N}. Touching the mouse or keyboard pauses FreeDive.
 EOF
