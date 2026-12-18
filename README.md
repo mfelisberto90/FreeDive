@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#install"><img src="https://img.shields.io/badge/install-one_command-06d6a0?style=for-the-badge" alt="Install in one command"></a>
   <img src="https://img.shields.io/badge/Claude_Code-plugin-d97706?style=for-the-badge" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/version-0.1.0-0d3b66?style=for-the-badge" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.1.1-0d3b66?style=for-the-badge" alt="Version 0.1.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
 </p>
 <p align="center">
@@ -338,6 +338,7 @@ FreeDive acts on **your real computer**. It is built to fail closed.
 | ✋ **You approve Drive** | Real input needs `set_mode drive`, which shows **you** a prompt in Claude Code (MCP elicitation). Claude cannot answer it. A client that cannot show prompts gets a refusal. |
 | 🚦 **Freefall's safety gate** | Every line, before it runs. **Deny**: dangerous shell text typed anywhere (`sudo …`, `rm -rf`, `curl … \| sh`). **Confirm** (asks you): closing or quitting (`control+w`, `alt+f4`), shortcuts that may send (`control+return`), deleting shortcuts, text with line breaks, and text with spaces (a space would press a focused button, and FreeDive cannot see which element has focus). For that last one only, the prompt offers **"don't ask again this session"**. |
 | 🛑 **Esc twice** | Within one second: stops the batch, releases held keys and buttons, drops back to dry-run. Drive must be approved again. Drive refuses to start if the kill switch cannot run. |
+| 🎯 **Focus guard** | FreeDive remembers which window its actions go to (the one in front at the last screenshot, then whatever its own clicks bring forward). If another window jumps in front, a chat app that updates, a notification or the approval prompt itself, FreeDive brings the target back before the next click or key. If it can't, it **stops** instead of typing into the wrong window. |
 | 🖐️ **Your input wins** | Moving the mouse or typing while FreeDive acts pauses the batch. It needs a fresh screenshot to continue. |
 | 🖼️ **Fresh screenshot rule** | `act` refuses without a screenshot, with one older than 3 minutes, or with coordinates outside it. |
 | 📂 **Narrow `open`** | Web pages (http, https, mailto), existing folders and apps from the system menu only. Never files or arbitrary programs. |
@@ -405,6 +406,7 @@ Set these in your environment **before** starting Claude Code.
 | "cannot show an approval prompt" | Your client cannot show MCP prompts. Do that step yourself, or set `FREEDIVE_ALLOW_DRIVE=1` for Drive |
 | Everything is "declined" in `claude -p` | Headless runs cancel every approval prompt. Use FreeDive in an interactive session |
 | `/plugin marketplace add` fails for the private repo | Set up git credentials: SSH key, or `gh auth login` + `gh auth setup-git` (+ `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`) |
+| "came to the front and FreeDive could not bring … back" | The focus guard stopped a batch: another window kept the front. Close or minimise it, then ask Claude to continue |
 | Clicks land slightly off | Ask Claude to observe again; try `max_width: 1600`. On Windows, check display scaling is the same on all monitors |
 | Characters typed wrong (accents, symbols) | FreeDive remaps a spare key for characters missing from your layout; a few apps ignore that. Paste instead |
 | Windows: `SendInput failed … (UIPI)` | The target window runs as administrator. Windows blocks input into it from a normal process |

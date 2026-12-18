@@ -268,6 +268,54 @@ class X11Platform(Platform):
             raise ValueError(f"unsupported event {e.kind}")
         self.d.sync()
 
+    # -- windows ------------------------------------------------------------
+    def _atom(self, name: str) -> int:
+        return self.d.intern_atom(name)
+
+    def active_window(self) -> int | None:
+        with self._post_lock:
+            try:
+                prop = self.root.get_full_property(self._atom("_NET_ACTIVE_WINDOW"), self.X.AnyPropertyType)
+            except Exception:
+                return None
+        if not prop or not prop.value:
+            return None
+        return int(prop.value[0]) or None
+
+    def window_title(self, window: int) -> str:
+        with self._post_lock:
+            try:
+                win = self.d.create_resource_object("window", window)
+                prop = win.get_full_property(self._atom("_NET_WM_NAME"), self._atom("UTF8_STRING"))
+                if not prop:
+                    prop = win.get_full_property(self.X.WM_NAME, self.X.AnyPropertyType)
+            except Exception:
+                return ""
+        if not prop:
+            return ""
+        value = prop.value
+        return value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+
+    def activate(self, window: int) -> bool:
+        """Ask the window manager to bring `window` to the front, as a pager or
+        taskbar does (EWMH _NET_ACTIVE_WINDOW, source indication 2)."""
+        from Xlib.protocol import event
+
+        with self._post_lock:
+            try:
+                win = self.d.create_resource_object("window", window)
+                message = event.ClientMessage(
+                    window=win,
+                    client_type=self._atom("_NET_ACTIVE_WINDOW"),
+                    data=(32, [2, self.X.CurrentTime, 0, 0, 0]),
+                )
+                mask = self.X.SubstructureRedirectMask | self.X.SubstructureNotifyMask
+                self.root.send_event(message, event_mask=mask)
+                self.d.flush()
+                return True
+            except Exception:
+                return False
+
     # -- monitor ------------------------------------------------------------
     def start_monitor(self, killswitch, on_user_input, on_kill) -> Monitor:
         return _PollingMonitor(self, killswitch, on_user_input, on_kill).start()

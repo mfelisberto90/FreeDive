@@ -62,10 +62,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool openbox python3-tk
       - run: python -m pip install -e "server[dev]"
       - name: Real X11 backend against Xvfb
-        run: xvfb-run -a -s "-screen 0 1600x900x24" python -m pytest -q server/tests/test_x11_live.py
+        # openbox gives the display a window manager, which the focus-guard test needs.
+        run: xvfb-run -a -s "-screen 0 1600x900x24" sh -c 'openbox & sleep 1; python -m pytest -q -rs server/tests/test_x11_live.py'
         env:
           FREEDIVE_X11_LIVE: "1"
 

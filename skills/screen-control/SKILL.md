@@ -41,6 +41,11 @@ Windows names.
 - Freefall's safety gate checks every line. **deny** (for example typing `sudo rm -rf /` into a terminal) stops
   the batch: do not try to rephrase around it. **confirm** (closing a window, Ctrl+Return that may send,
   multi-line text) makes FreeDive ask the person. If they decline, stop and ask what they want.
+- **Focus guard**: FreeDive keeps acting on the window that was in front at your last `observe` (or that your
+  own click brought forward). If another window jumps in front, often the Claude app itself while you write,
+  it brings the target back first; if it cannot, the batch stops with "came to the front". Then `observe` and
+  bring the right window forward yourself (click it, or its taskbar button). `observe` reports `window_in_front`:
+  check it before typing.
 - **Esc twice** (by the person) stops everything and returns to dry-run. **Touching the mouse or keyboard**
   pauses the batch. Either way: say so, `observe` again, and ask before continuing. Drive must be approved
   again after Esc twice.

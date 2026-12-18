@@ -62,6 +62,41 @@ class WindowsPlatform(Platform):
         opener.launch(resolved)
         return f"opened {resolved.label}"
 
+    # -- windows (focus guard) ---------------------------------------------
+    def _user32(self):
+        import ctypes
+
+        return ctypes.WinDLL("user32", use_last_error=True)
+
+    def active_window(self) -> int | None:
+        hwnd = self._user32().GetForegroundWindow()
+        return int(hwnd) or None
+
+    def window_title(self, window: int) -> str:
+        import ctypes
+
+        user32 = self._user32()
+        buf = ctypes.create_unicode_buffer(512)
+        user32.GetWindowTextW(ctypes.c_void_p(window), buf, 512)
+        return buf.value
+
+    def activate(self, window: int) -> bool:
+        import ctypes
+
+        user32 = self._user32()
+        hwnd = ctypes.c_void_p(window)
+        if not user32.IsWindow(hwnd):
+            return False
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        if user32.SetForegroundWindow(hwnd):
+            return True
+        # Windows lets a process take the foreground right after it sent
+        # input: tap Alt (tagged as ours, so the hooks ignore it) and retry.
+        self.post(OSEvent("key_down", key="option"))
+        self.post(OSEvent("key_up", key="option"))
+        return bool(user32.SetForegroundWindow(hwnd))
+
     def describe(self) -> dict:
         return {"backend": self.name, "session": "windows"}
 

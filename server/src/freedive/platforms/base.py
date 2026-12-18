@@ -81,6 +81,18 @@ class Platform:
     def open(self, target: str, live: bool) -> str:
         raise NotImplementedError
 
+    # -- windows (the focus guard) ------------------------------------------
+    # Platforms that cannot tell which window is in front return None, and
+    # the session then cannot guard focus.
+    def active_window(self) -> int | None:
+        return None
+
+    def window_title(self, window: int) -> str:
+        return ""
+
+    def activate(self, window: int) -> bool:
+        return False
+
     def describe(self) -> dict:
         return {"backend": self.name}
 
@@ -99,6 +111,13 @@ class FakePlatform(Platform):
         self.opened: list[str] = []
         self.pointer = (width / 2, height / 2)
         self.monitor: Monitor | None = None
+        # Window ids -> titles; `front` is the active one. `stubborn` makes
+        # activate() fail, like a window manager that refuses.
+        self.windows = {1: "Terminal", 2: "Web browser"}
+        self.front = 1
+        self.stubborn = False
+        # Optional (x, y) -> window id a click focuses; None keeps the front window.
+        self.click_focus = None
         self._on_user_input: UserInputCallback | None = None
         self._on_kill: Callable[[], None] | None = None
 
@@ -119,6 +138,8 @@ class FakePlatform(Platform):
 
     def _post(self, e: OSEvent) -> None:
         self.posted.append(e)
+        if e.kind == "mouse_down" and e.y is not None and self.click_focus:
+            self.front = self.click_focus(e.x, e.y) or self.front
         if e.x is not None and e.y is not None and e.kind in {"mouse_move", "mouse_drag", "mouse_down", "mouse_up"}:
             self.pointer = (e.x, e.y)
 
@@ -146,3 +167,20 @@ class FakePlatform(Platform):
             self.opened.append(target)
             return f"opened {target!r}"
         return f"would open {target!r}"
+
+    def active_window(self) -> int | None:
+        return self.front
+
+    def window_title(self, window: int) -> str:
+        return self.windows.get(window, "")
+
+    def activate(self, window: int) -> bool:
+        if self.stubborn or window not in self.windows:
+            return False
+        self.front = window
+        return True
+
+    def steal_focus(self, window: int, title: str = "Chat app") -> None:
+        """Another app jumps to the front, as a chat window does when it updates."""
+        self.windows[window] = title
+        self.front = window

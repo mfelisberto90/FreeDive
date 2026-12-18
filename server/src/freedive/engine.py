@@ -13,6 +13,12 @@ Every line Claude sends goes through, in order:
 Between events the session checks the kill switch (Esc twice) and whether the
 person touched the mouse or keyboard. Either stops the batch; acting again
 needs a fresh screenshot.
+
+Focus guard: the session remembers which window its actions go to (the one in
+front at the last screenshot, then whatever its own clicks bring forward).
+Before every event, if another window took the front (a chat app updating, a
+notification, the approval prompt itself), it brings the target back; if it
+cannot, it stops rather than click or type into the wrong window.
 """
 
 from __future__ import annotations
@@ -38,6 +44,9 @@ MODES = ("dry-run", "drive")
 MAX_LINES = 25
 FRAME_MAX_AGE_S = 180.0
 DEFAULT_MAX_EDGE = 1280
+FOCUS_SETTLE_S = 0.25
+POINTER_FOCUS_VERBS = {"click", "double", "drag", "hold", "release"}
+KEY_EVENTS = {"key_down", "key_up", "unicode"}
 INPUT_VERBS = {"move", "click", "double", "drag", "scroll", "type", "press", "hold", "release", "wait"}
 NOTE_VERBS = {"say", "done", "note"}
 # Parsed by Freefall but not something this engine can do; the reason is
@@ -123,6 +132,10 @@ class Session:
         self.paused: str | None = None
         self.remembered: set[str] = set()
         self.took_over_at: float | None = None
+        self.act_started = 0.0
+        # The window actions go to (see the module docstring); None: unknown.
+        self.focus: int | None = None
+        self.focus_title = ""
         self.acting = False
         self.lock = asyncio.Lock()
         self._release_lock = threading.Lock()
@@ -178,8 +191,35 @@ class Session:
                 return d, displays
         return next((d for d in displays if d.is_main), displays[0]), displays
 
+    def _note_focus(self) -> None:
+        self.focus = self.platform.active_window()
+        self.focus_title = self.platform.window_title(self.focus) if self.focus else ""
+
+    def _restore_focus(self) -> str | None:
+        """None when the target window is in front (again); else the reason to stop."""
+        if self.focus is None:
+            return None
+        current = self.platform.active_window()
+        if current == self.focus:
+            return None
+        if self.platform.activate(self.focus):
+            for _ in range(8):
+                time.sleep(FOCUS_SETTLE_S / 4)
+                if self.platform.active_window() == self.focus:
+                    return None
+        thief = self.platform.window_title(current) if current else "another window"
+        return (
+            f"{thief!r} came to the front and FreeDive could not bring {self.focus_title or 'the target window'!r} "
+            "back, so it stopped instead of acting on the wrong window. Observe again"
+        )
+
     def observe(self, display: int | None = None, max_width: int | None = None) -> tuple[dict, bytes]:
         edge = max(320, min(int(max_width or self.max_edge), 2560))
+        if self.mode == "drive" and self.focus is not None and not self.paused:
+            # Something may have jumped in front since the last action (a chat
+            # window that updates, a notification): put the target back first,
+            # so the screenshot shows what the next actions will reach.
+            self._restore_focus()
         d, displays = self._pick_display(display)
         img = self.platform.grab(d, edge)
         jpeg = encode_jpeg(img, 75)
@@ -193,8 +233,10 @@ class Session:
             self.monitor.killswitch = self.killswitch
         cx, cy = self.platform.cursor()
         cursor = mapping.to_shot(cx, cy)
+        self._note_focus()
         meta = self.shot.meta(displays, cursor)
         meta["mode"] = self.mode
+        meta["window_in_front"] = self.focus_title or None
         return meta, jpeg
 
     def set_mode(self, mode: str, granted: bool) -> dict:
@@ -236,7 +278,7 @@ class Session:
         held = self.held if live else self.dry_held
         result = ActResult()
         self.acting, self.took_over_at = True, None
-        started = time.monotonic()
+        self.act_started = time.monotonic()
         try:
             for i, line in enumerate(lines):
                 parsed = parse_line(line, width=shot.width, height=shot.height, index=i)
@@ -246,7 +288,7 @@ class Session:
                 if isinstance(parsed, Rejected):
                     result.stopped = f"line {i + 1} rejected: {parsed.reason}"
                     break
-                stop = await self._one(parsed, held, live, shot, result, confirm, started)
+                stop = await self._one(parsed, held, live, shot, result, confirm)
                 if stop:
                     result.stopped = stop
                     break
@@ -256,7 +298,7 @@ class Session:
             self.paused = result.stopped
         return result
 
-    async def _one(self, cmd: Command, held, live, shot, result: ActResult, confirm: Confirm, started) -> str | None:
+    async def _one(self, cmd: Command, held, live, shot, result: ActResult, confirm: Confirm) -> str | None:
         verb = cmd.verb
         if verb in NOTE_VERBS:
             result.lines.append(f"{verb}: {cmd.args.get('text', '')}")
@@ -289,11 +331,23 @@ class Session:
                     return f"{cmd.raw}: the person declined ({verdict.reason})"
                 if remember and rememberable:
                     self.remembered.add(verdict.reason)
+                # Answering the prompt took the person's mouse or keyboard and
+                # usually the focus: that is not taking over the agent.
+                self.took_over_at = None
+                self.act_started = time.monotonic()
         if verb == "open":
+            before = self.platform.active_window() if live else None
             try:
                 result.lines.append(self.platform.open(cmd.args["text"], live))
             except ValueError as exc:
                 return f"{cmd.raw}: {exc}"
+            if live:
+                # The opened app comes to the front when it is ready: that is the new target.
+                for _ in range(40):
+                    await asyncio.sleep(0.1)
+                    if self.platform.active_window() not in (before, None):
+                        break
+                self._note_focus()
             result.executed += 1
             return None
         try:
@@ -304,17 +358,28 @@ class Session:
             described = "; ".join(describe(e) for e in events) or "no input"
             result.lines.append(f"would: {cmd.raw} -> {described}")
             return None
-        for e in events:
+        for n, e in enumerate(events):
             if self.killswitch.stopped:
                 return self.paused or "Esc pressed twice"
-            if self.took_over_at and self.took_over_at >= started:
+            if self.took_over_at and self.took_over_at >= self.act_started:
                 self._release_held()
                 return "you used the mouse or keyboard, so FreeDive paused. Observe again to continue"
+            # At the start of a command and before every key: never in the middle
+            # of a click or drag, where the click itself may change the window.
+            if e.kind != "sleep" and (n == 0 or e.kind in KEY_EVENTS):
+                lost = await asyncio.to_thread(self._restore_focus)
+                if lost:
+                    self._release_held()
+                    return f"{cmd.raw}: {lost}"
             try:
                 await asyncio.to_thread(self.platform.post, e)
             except Exception as exc:
                 self._release_held()
                 return f"{cmd.raw}: input failed ({exc})"
+        if verb in POINTER_FOCUS_VERBS:
+            # A click may bring another window forward on purpose: follow it.
+            await asyncio.sleep(0.15)
+            self._note_focus()
         result.lines.append(f"ok: {cmd.raw}")
         result.executed += 1
         return None

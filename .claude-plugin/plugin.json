@@ -1,6 +1,6 @@
 {
   "name": "freedive",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Let Claude see your screen and use your mouse and keyboard on Linux (X11), Windows and macOS, with Freefall's command grammar and safety gate, dry-run first, approval prompts and Esc twice to stop.",
   "author": {
     "name": "mfelisberto90",

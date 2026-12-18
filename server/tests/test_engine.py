@@ -225,3 +225,72 @@ def test_remember_is_ignored_for_risky_reasons():
     run(s.act(["press control+w"], approve_and_remember))
     run(s.act(["press control+w"], approve_and_remember))
     assert asked == [False, False]
+
+
+def test_focus_guard_brings_the_target_back_before_typing():
+    p, s = make()
+    p.front = 2  # the browser is in front when Claude looks
+    s.observe()
+    drive(s)
+    original = p._post
+
+    def post_then_chat_app_jumps_in_front(e):
+        original(e)
+        if e.kind == "unicode":
+            p.steal_focus(9, "Claude")
+
+    p._post = post_then_chat_app_jumps_in_front
+    r = run(s.act(['type "abc"', 'type "def"'], never_asked))
+    assert r.stopped is None, r.text()
+    assert p.front == 9  # stolen again after the last line...
+    typed = [e.text for e in p.posted if e.kind == "unicode"]
+    assert typed == ["abc", "def"]  # ...but every line went to the browser first
+
+
+def test_focus_guard_stops_when_the_window_cannot_come_back():
+    p, s = make()
+    p.front = 2
+    s.observe()
+    drive(s)
+    p.steal_focus(9, "Claude")
+    p.stubborn = True
+    r = run(s.act(['type "secret plan"'], yes))
+    assert "'Claude' came to the front" in r.stopped and "'Web browser'" in r.stopped
+    assert not any(e.kind == "unicode" for e in p.posted)
+
+
+def test_a_click_that_changes_window_becomes_the_new_target():
+    p, s = make()
+    p.front = 1
+    p.click_focus = lambda x, y: 2 if y > 600 else None  # e.g. a taskbar button
+    s.observe()
+    drive(s)
+    r = run(s.act(["click 100 700", 'type "skydive"'], never_asked))
+    assert r.stopped is None and s.focus == 2 and p.front == 2
+
+
+def test_answering_a_prompt_is_not_taking_over():
+    p, s = make()
+    p.front = 2
+    s.observe()
+    drive(s)
+
+    async def person_clicks_allow_in_chat_window(message, rememberable):
+        p.user_moves_mouse(10, 10)  # moving to the prompt...
+        p.steal_focus(9, "Claude")  # ...which also takes the focus
+        return True, False
+
+    r = run(s.act(['type "a"', "press control+w"], person_clicks_allow_in_chat_window))
+    assert r.stopped is None, r.text()
+    keys = [e.key for e in p.posted if e.kind == "key_down"]
+    assert keys == ["control", "w"] and p.front == 2
+
+
+def test_observe_in_drive_restores_the_target_window():
+    p, s = make()
+    p.front = 2
+    s.observe()
+    drive(s)
+    p.steal_focus(9, "Claude")
+    meta, _ = s.observe()
+    assert p.front == 2 and meta["window_in_front"] == "Web browser"

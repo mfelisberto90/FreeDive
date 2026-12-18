@@ -134,3 +134,71 @@ def test_typed_text_and_clicks_reach_a_real_window(platform):
     assert result.stopped is None, result.text()
     assert text == "Olá, ação ç € ü!"
     assert clicked == [True]
+
+
+def test_focus_guard_with_a_real_window_manager(platform):
+    """Another window jumps to the front mid-task: FreeDive brings the target back before typing.
+
+    Needs a window manager on the virtual display (CI starts openbox)."""
+    tkinter = pytest.importorskip("tkinter")
+    if not shutil.which("xdotool"):
+        pytest.skip("xdotool makes the other window jump to the front")
+    if not _has_wm(platform):
+        pytest.skip("no EWMH window manager on this display")
+    from freedive.engine import Session
+
+    root = tkinter.Tk()
+    root.title("Target editor")
+    root.geometry("500x150+50+50")
+    target = tkinter.Entry(root, font=("Helvetica", 16))
+    target.place(x=10, y=40, width=480, height=40)
+    thief = tkinter.Toplevel(root)
+    thief.title("Chat thief")
+    thief.geometry("500x150+600+400")
+    stolen = tkinter.Entry(thief, font=("Helvetica", 16))
+    stolen.place(x=10, y=40, width=480, height=40)
+
+    def pump(seconds=0.4):
+        end = time.time() + seconds
+        while time.time() < end:
+            root.update()
+            time.sleep(0.01)
+
+    pump(0.8)
+
+    async def approve(message, rememberable):
+        return True, True
+
+    async def act(lines):
+        task = asyncio.ensure_future(s.act(lines, approve))
+        while not task.done():
+            root.update()
+            await asyncio.sleep(0.01)
+        return task.result()
+
+    s = Session(platform)
+    s.set_mode("drive", granted=True)
+    s.observe()
+    scale = 1280 / 1600
+    # Into the target entry, wherever the window manager placed it.
+    ex = int((target.winfo_rootx() + target.winfo_width() / 2) * scale)
+    ey = int((target.winfo_rooty() + target.winfo_height() / 2) * scale)
+    asyncio.run(act([f"click {ex} {ey}"]))
+    pump()
+    assert "Target editor" in s.focus_title
+    # The thief jumps in front, as a chat app does when it updates.
+    subprocess.run(["xdotool", "search", "--name", "Chat thief", "windowactivate", "--sync"], check=True, timeout=5)
+    pump()
+    assert "Chat thief" in platform.window_title(platform.active_window())
+    result = asyncio.run(act(['type "only-here"']))
+    pump()
+    text, other = target.get(), stolen.get()
+    root.destroy()
+    assert result.stopped is None, result.text()
+    assert text == "only-here" and other == ""
+
+
+def _has_wm(platform) -> bool:
+    """An EWMH window manager announces itself with _NET_SUPPORTING_WM_CHECK on the root window."""
+    prop = platform.root.get_full_property(platform.d.intern_atom("_NET_SUPPORTING_WM_CHECK"), 0)
+    return bool(prop and prop.value)
