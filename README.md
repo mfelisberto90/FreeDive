@@ -18,6 +18,8 @@
   <img src="https://img.shields.io/badge/API_key-not_needed-06d6a0" alt="No API key needed">
 </p>
 
+<p align="center"><b>The open-source alternative to OpenAI Skydive that runs on your Claude Code plan. Speak or type; Claude does the clicking.</b></p>
+
 **FreeDive** is a [Claude Code](https://claude.com/claude-code) plugin that lets Claude **see your screen and use
 your mouse and keyboard**. You ask in plain words ("open the Downloads folder and sort it by date"), Claude looks
 at a screenshot, plans a few steps, and FreeDive carries them out, through
@@ -34,7 +36,8 @@ at a screenshot, plans a few steps, and FreeDive carries them out, through
 > desktop app (beta on Pro, Max, Ultra and Team), which was tested driving FreeDive. See [Test status](#test-status-beta).
 
 > [!NOTE]
-> FreeDive is an independent project. It is **not affiliated with Freefall** or its author. It builds on
+> FreeDive is an independent project. It is **not affiliated with OpenAI or OpenAI Skydive, nor with Freefall** or
+> its author. "Skydive" is named only to say what FreeDive is an alternative to. It builds on
 > Freefall's MIT-licensed code (pinned to v0.3.0) and gives it a Claude Code front end. See [Credits](#credits).
 
 ---

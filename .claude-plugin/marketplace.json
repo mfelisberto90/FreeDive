@@ -5,17 +5,25 @@
     "url": "https://github.com/mfelisberto90"
   },
   "metadata": {
-    "description": "FreeDive: Claude sees your screen and drives your mouse and keyboard, built on Freefall.",
+    "description": "Open-source alternative to OpenAI Skydive that runs on your Claude Code plan: Claude sees your screen and drives your mouse and keyboard, by voice or text. Built on Freefall.",
     "version": "0.2.1"
   },
   "plugins": [
     {
       "name": "freedive",
       "source": "./",
-      "description": "Screen and input for Claude Code on Linux (X11), Windows and macOS, with Freefall's safety gate.",
+      "description": "Open-source alternative to OpenAI Skydive on your Claude Code plan: screen, mouse, keyboard and voice on Linux, Windows and macOS.",
       "version": "0.2.1",
       "category": "productivity",
-      "keywords": ["computer-use", "screen", "automation", "desktop"]
+      "keywords": [
+        "automation",
+        "computer-use",
+        "desktop",
+        "screen",
+        "skydive",
+        "skydive-alternative",
+        "voice"
+      ]
     }
   ]
 }
