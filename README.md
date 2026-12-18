@@ -232,9 +232,6 @@ cd FreeDive; .\install.cmd -Voice
 Then **restart Claude Code** and type `/freedive:look`, or `/freedive:voice` to talk to it.
 Leave out `--voice` / `-Voice` to skip voice (the installer then asks; voice downloads about 250 MB).
 
-> This repository is private: `git clone` works once you are signed in to GitHub on that computer
-> (`gh auth login`, or Git Credential Manager on Windows).
-
 ### Option B — from inside Claude Code
 
 ```text
@@ -245,11 +242,6 @@ Leave out `--voice` / `-Voice` to skip voice (the installer then asks; voice dow
 
 `/freedive:setup` runs the right installer for your system and explains the result. Then run `/mcp` and
 reconnect **freedive** (on Windows, restart Claude Code instead).
-
-> [!TIP]
-> **Private repository?** Claude Code clones marketplaces with your own git credentials. Use an SSH key on
-> GitHub, or run `gh auth login` and then `gh auth setup-git`. Without an SSH key, also set
-> `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` before starting Claude Code.
 
 ### What the installer does
 
@@ -537,7 +529,7 @@ Set these in your environment **before** starting Claude Code.
 | "no graphical session (DISPLAY is not set)" | Start Claude Code from a terminal inside your desktop, not over SSH |
 | "cannot show an approval prompt" | Your client cannot show MCP prompts. Do that step yourself, or set `FREEDIVE_ALLOW_DRIVE=1` for Drive |
 | Everything is "declined" in `claude -p` | Headless runs cancel every approval prompt. Use FreeDive in an interactive session |
-| `/plugin marketplace add` fails for the private repo | Set up git credentials: SSH key, or `gh auth login` + `gh auth setup-git` (+ `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`) |
+| `/plugin marketplace add` fails | Without an SSH key on GitHub, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` before starting Claude Code |
 | "came to the front and FreeDive could not bring … back" | The focus guard stopped a batch: another window kept the front. Close or minimise it, then ask Claude to continue |
 | Clicks land slightly off | Ask Claude to observe again; try `max_width: 1600`. On Windows, check display scaling is the same on all monitors |
 | Characters typed wrong (accents, symbols) | FreeDive remaps a spare key for characters missing from your layout; a few apps ignore that. Paste instead |
