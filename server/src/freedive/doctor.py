@@ -35,7 +35,10 @@ def checks() -> list[dict]:
         return out
     add(OK, "System", f"{py_platform.system()} {py_platform.release()} ({py_platform.machine()})")
 
-    if sys.platform == "darwin":
+    fake = os.environ.get("FREEDIVE_FAKE") == "1"
+    if fake:
+        add(WARN, "Fake mode", "FREEDIVE_FAKE=1: a test screen, and input is recorded instead of sent")
+    if sys.platform == "darwin" and not fake:
         add(
             WARN,
             "Engine",
@@ -43,7 +46,7 @@ def checks() -> list[dict]:
             "install Freefall.app from github.com/walidboulanouar/freefall and keep it open",
         )
         return out
-    if sys.platform.startswith("linux"):
+    if sys.platform.startswith("linux") and not fake:
         from .platforms.x11 import session_problem
 
         problem = session_problem()

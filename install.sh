@@ -27,7 +27,7 @@ for arg in "$@"; do
   esac
 done
 
-if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; N=$'\033[0m'; else B= G= Y= R= C= N=; fi
+if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; C=$'\033[36m'; N=$'\033[0m'; else B=''; G=''; Y=''; R=''; C=''; N=''; fi
 step() { printf '%s==>%s %s%s%s\n' "$C" "$N" "$B" "$*" "$N"; }
 ok()   { printf '  %s✔%s %s\n' "$G" "$N" "$*"; }
 warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
@@ -58,11 +58,16 @@ fi
 if [ "$ACTION" = uninstall ]; then
   step "Removing FreeDive"
   if command -v claude >/dev/null 2>&1; then
-    claude plugin uninstall freedive@freedive >/dev/null 2>&1 && ok "plugin removed from Claude Code" || true
-    claude plugin marketplace remove freedive >/dev/null 2>&1 && ok "marketplace removed" || true
+    if claude plugin uninstall freedive@freedive >/dev/null 2>&1; then ok "plugin removed from Claude Code"; fi
+    if claude plugin marketplace remove freedive >/dev/null 2>&1; then ok "marketplace removed"; fi
   fi
   if [ -d "$FD_HOME" ]; then
-    ask "Delete $FD_HOME (FreeDive's Python environment)?" && rm -rf -- "$FD_HOME" && ok "deleted $FD_HOME" || warn "kept $FD_HOME"
+    if ask "Delete $FD_HOME (FreeDive's Python environment)?"; then
+      rm -rf -- "$FD_HOME"
+      ok "deleted $FD_HOME"
+    else
+      warn "kept $FD_HOME"
+    fi
   fi
   exit 0
 fi
@@ -97,7 +102,11 @@ if [ "$OS" = Linux ]; then
   else
     ok "X11 session on $DISPLAY"
   fi
-  command -v xdg-open >/dev/null 2>&1 && ok "xdg-open found (for open \"https://...\")" || warn "xdg-open not found: open \"...\" will not work"
+  if command -v xdg-open >/dev/null 2>&1; then
+    ok "xdg-open found (for open \"https://...\")"
+  else
+    warn "xdg-open not found: open \"...\" will not work"
+  fi
 else
   ok "macOS $(sw_vers -productVersion 2>/dev/null || echo)"
 fi
@@ -139,8 +148,11 @@ if $PLUGIN; then
     if claude plugin install freedive@freedive >/dev/null 2>&1; then
       ok "plugin freedive@freedive installed"
     else
-      claude plugin update freedive@freedive >/dev/null 2>&1 && ok "plugin updated" \
-        || warn "could not install the plugin automatically. In Claude Code run: /plugin marketplace add $REPO_DIR  then  /plugin install freedive@freedive"
+      if claude plugin update freedive@freedive >/dev/null 2>&1; then
+        ok "plugin updated"
+      else
+        warn "could not install the plugin automatically. In Claude Code run: /plugin marketplace add $REPO_DIR  then  /plugin install freedive@freedive"
+      fi
     fi
   else
     warn "the claude command was not found. In Claude Code run: /plugin marketplace add $REPO_DIR  then  /plugin install freedive@freedive"
