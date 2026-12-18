@@ -1,0 +1,21 @@
+{
+  "name": "freedive",
+  "owner": {
+    "name": "mfelisberto90",
+    "url": "https://github.com/mfelisberto90"
+  },
+  "metadata": {
+    "description": "FreeDive: Claude sees your screen and drives your mouse and keyboard, built on Freefall.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "freedive",
+      "source": "./",
+      "description": "Screen and input for Claude Code on Linux (X11), Windows and macOS, with Freefall's safety gate.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "keywords": ["computer-use", "screen", "automation", "desktop"]
+    }
+  ]
+}

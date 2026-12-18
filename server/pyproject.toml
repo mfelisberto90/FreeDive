@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "freedive"
+version = "0.1.0"
+description = "FreeDive: let Claude Code see your screen and drive your mouse and keyboard, built on Freefall's command grammar and safety gate"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+classifiers = [
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS :: MacOS X",
+  "Programming Language :: Python :: 3",
+]
+# Freefall is pinned to one reviewed commit (tag v0.3.0). It brings the MCP SDK,
+# Pillow, mss, the command parser, the safety gate and the Windows input code,
+# all with exact pins of its own. Bump deliberately, after reading the diff.
+dependencies = [
+  "freefall @ git+https://github.com/walidboulanouar/freefall@8fc22dd0255aebf05d1aa777dd2920ebdcdd472a",
+  "python-xlib==0.33; sys_platform == 'linux'",
+  "six==1.17.0; sys_platform == 'linux'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==8.4.2"]
+
+[project.scripts]
+freedive = "freedive.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "freedive": {
+      "command": "${FREEDIVE_PYTHON:-python3}",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/launch.py"]
+    }
+  }
+}

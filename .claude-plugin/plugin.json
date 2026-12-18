@@ -1,0 +1,14 @@
+{
+  "name": "freedive",
+  "version": "0.1.0",
+  "description": "Let Claude see your screen and use your mouse and keyboard on Linux (X11), Windows and macOS, with Freefall's command grammar and safety gate, dry-run first, approval prompts and Esc twice to stop.",
+  "author": {
+    "name": "mfelisberto90",
+    "url": "https://github.com/mfelisberto90"
+  },
+  "homepage": "https://github.com/mfelisberto90/FreeDive",
+  "repository": "https://github.com/mfelisberto90/FreeDive",
+  "license": "MIT",
+  "icon": "./assets/icon.png",
+  "keywords": ["computer-use", "screen", "automation", "desktop", "mcp", "freefall", "linux", "windows", "macos"]
+}

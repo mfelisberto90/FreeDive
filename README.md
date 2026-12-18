@@ -1,0 +1,485 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="FreeDive: Claude sees your screen. You say what to do. It clicks." width="100%">
+</p>
+
+<p align="center">
+  <a href="#install"><img src="https://img.shields.io/badge/install-one_command-06d6a0?style=for-the-badge" alt="Install in one command"></a>
+  <img src="https://img.shields.io/badge/Claude_Code-plugin-d97706?style=for-the-badge" alt="Claude Code plugin">
+  <img src="https://img.shields.io/badge/version-0.1.0-0d3b66?style=for-the-badge" alt="Version 0.1.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Linux-X11-FCC624?logo=linux&logoColor=black" alt="Linux X11">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/macOS-14%2B%20via%20Freefall.app-000000?logo=apple&logoColor=white" alt="macOS 14+ via Freefall.app">
+  <img src="https://img.shields.io/badge/built_on-Freefall%20v0.3.0-5ad1e6" alt="Built on Freefall v0.3.0">
+</p>
+
+**FreeDive** is a [Claude Code](https://claude.com/claude-code) plugin that lets Claude **see your screen and use
+your mouse and keyboard**. You ask in plain words ("open the Downloads folder and sort it by date"), Claude looks
+at a screenshot, plans a few steps, and FreeDive carries them out, through
+[Freefall](https://github.com/walidboulanouar/freefall)'s command grammar and safety gate.
+
+It runs on your **Claude Code subscription**: Claude itself does the planning, so FreeDive needs **no API key**.
+
+> [!NOTE]
+> FreeDive is an independent project. It is **not affiliated with Freefall** or its author. It builds on
+> Freefall's MIT-licensed code (pinned to v0.3.0) and gives it a Claude Code front end. See [Credits](#credits).
+
+---
+
+## Contents
+
+- [What you get](#what-you-get)
+- [How it works](#how-it-works)
+- [Platform support](#platform-support)
+- [Install](#install)
+- [Use it](#use-it)
+- [Safety](#safety)
+- [Tools and commands reference](#tools-and-commands-reference)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+- [Uninstall](#uninstall)
+- [Development](#development)
+- [Credits](#credits)
+
+---
+
+## What you get
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 👀 Eyes
+`observe` takes a screenshot of the display your pointer is on, scaled to 1280 px, and hands it to Claude
+together with its size and where the pointer is. Nothing is saved to disk.
+
+</td>
+<td width="33%" valign="top">
+
+### 🖱️ Hands
+`act` runs Freefall command lines such as `click 412 230`, `type "hello"` and `press control+t`. Claude's
+screenshot pixels become screen coordinates, multi-monitor and HiDPI aware.
+
+</td>
+<td width="33%" valign="top">
+
+### 🛑 Brakes
+**Dry-run first**. Drive only after **you** approve it. Risky lines **ask you**. Dangerous ones are
+**refused**. Press **Esc twice** to stop everything; touching the mouse **pauses** it.
+
+</td>
+</tr>
+</table>
+
+| | |
+|---|---|
+| 💬 **Slash commands** | `/freedive:look`, `/freedive:do`, `/freedive:stop`, `/freedive:setup`, `/freedive:doctor` |
+| 🧠 **Skill** | `screen-control` teaches Claude the observe → act loop, the grammar and when to hand back to you |
+| 🔌 **MCP server** | `freedive`: `status`, `observe`, `act`, `set_mode`, `stop` |
+| 🧰 **Installers** | `install.sh` (Linux, macOS) and `install.cmd` (Windows): no sudo, no admin |
+| 🩺 **Doctor** | `freedive doctor` checks capture, input and the kill switch, and tells you the fix in plain words |
+
+---
+
+## How it works
+
+<p align="center"><img src="assets/loop.svg" alt="observe, Claude plans, safety gate, act, then a fresh screenshot" width="100%"></p>
+
+```mermaid
+flowchart LR
+    U(["🧑 You<br/>'rename these files'"]) --> CC["Claude Code<br/>(your subscription)"]
+    CC -- "observe" --> FD
+    CC -- "act ['click 412 230', ...]" --> FD
+    subgraph FD["🔌 FreeDive MCP server (local, stdio)"]
+        direction TB
+        P["Freefall parser<br/><code>commands.parse_line</code>"] --> G{"Freefall safety gate<br/><code>SafetyGate</code>"}
+        G -- allow --> E["Freefall event planner<br/><code>act.events.plan_events</code>"]
+        G -- confirm --> ASK["Prompt in Claude Code<br/>(you decide)"]
+        ASK -- yes --> E
+        G -- deny --> X(["stopped"])
+        E --> M{"mode"}
+        M -- dry-run --> D["'would: mouse_move(...)'"]
+        M -- drive --> B["OS backend"]
+    end
+    B --> L["🐧 Linux X11<br/>mss + XTest"]
+    B --> W["🪟 Windows<br/>mss + SendInput"]
+    K["⌨️ Esc ×2 / your input"] -. stops / pauses .-> B
+```
+
+<details>
+<summary><b>One request, step by step (sequence diagram)</b></summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant Claude as Claude Code
+    participant FD as FreeDive
+    participant OS as Your desktop
+    You->>Claude: /freedive:do open the Downloads folder
+    Claude->>FD: status
+    Claude->>FD: observe
+    FD->>OS: screenshot (in memory)
+    FD-->>Claude: JPEG + {"width":1280,"height":720}
+    Claude->>FD: act ["open \"Downloads\""]   (dry-run)
+    FD-->>Claude: would open folder Downloads
+    Claude->>FD: set_mode drive
+    FD->>You: "Let Claude use your mouse and keyboard?"
+    You-->>FD: Allow
+    Claude->>FD: act ["open \"Downloads\""]
+    FD->>OS: xdg-open ~/Downloads
+    FD-->>Claude: ok + fresh screenshot
+    Claude-->>You: Done: the Downloads folder is open.
+```
+
+</details>
+
+### What FreeDive reuses from Freefall, and what it adds
+
+| Piece | Comes from |
+|---|---|
+| Command grammar and parser | **Freefall** `freefall.commands` |
+| Safety gate (allow / confirm / deny), kill switch logic | **Freefall** `freefall.safety` |
+| Screenshot → screen mapping, command → OS events | **Freefall** `freefall.act.mapping`, `freefall.act.events` |
+| Windows: DPI awareness, monitors, SendInput, Esc ×2 hooks | **Freefall** `freefall.act.windows`, `freefall.capture.displays_win`, `freefall.act.interrupt` |
+| Screen capture (mss) | **Freefall** `freefall.capture.backends` |
+| macOS: everything (Freefall.app + `freefall mcp`) | **Freefall** |
+| Linux X11 input (XTest), pointer and Esc ×2 monitor | **FreeDive** `platforms/x11.py` |
+| Drive approval and confirmations as Claude Code prompts (MCP elicitation) | **FreeDive** `server.py` |
+| The session: fresh-screenshot rule, takeover pause, `open` for apps/folders/URLs | **FreeDive** `engine.py`, `opener.py` |
+| Plugin, skill, commands, installers, doctor | **FreeDive** |
+
+> Why not just Freefall's own MCP server? In Freefall v0.3.0, `freefall mcp` acts for real only through the
+> **Mac** app. On Linux its Python side cannot capture the screen, and on Windows and Linux the headless clients
+> refuse Drive mode. FreeDive fills exactly that gap, and on macOS it hands over to the original.
+
+---
+
+## Platform support
+
+| | 🐧 Linux | 🪟 Windows | 🍎 macOS |
+|---|---|---|---|
+| **Engine** | FreeDive (X11) | FreeDive (Freefall's Windows code) | Original Freefall (`freefall mcp` + Freefall.app) |
+| **See the screen** | ✅ mss | ✅ mss, per-monitor DPI | ✅ ScreenCaptureKit |
+| **Mouse and keyboard** | ✅ XTest | ✅ SendInput | ✅ via Freefall.app (Background or Drive) |
+| **Esc twice to stop** | ✅ polling monitor | ✅ low-level hooks | ✅ Freefall.app |
+| **Requirements** | X11 session, Python 3.11+ | Windows 10/11, Python 3.11+, Git | Apple silicon, macOS 14+, Freefall.app |
+| **Status** | ✅ tested: real X11 backend on a virtual X server (clicks, drag, scroll, accented typing into a real window, Esc ×2), doctor on a Cinnamon X11 desktop | 🧪 beta: installer and tests run in CI, needs real-desktop testing | 🧪 beta: follows Freefall's own support |
+
+> [!IMPORTANT]
+> **Wayland is not supported yet** on Linux. Pick the X11/Xorg session on your login screen
+> ("Cinnamon", "Ubuntu on Xorg", "Plasma (X11)"…). `freedive doctor` tells you which one you are in.
+
+---
+
+## Install
+
+You need **Claude Code** and **Python 3.11+** (the Windows installer can install Python for you with winget).
+
+### Option A — one command from a clone (recommended)
+
+The installer sets up the engine **and** registers the plugin with Claude Code.
+
+<table>
+<tr><th>🐧 Linux / 🍎 macOS</th><th>🪟 Windows (PowerShell or cmd)</th></tr>
+<tr>
+<td>
+
+```bash
+git clone https://github.com/mfelisberto90/FreeDive.git
+cd FreeDive && ./install.sh
+```
+
+</td>
+<td>
+
+```powershell
+git clone https://github.com/mfelisberto90/FreeDive.git
+cd FreeDive; .\install.cmd
+```
+
+</td>
+</tr>
+</table>
+
+Then **restart Claude Code** and type `/freedive:look`.
+
+> This repository is private: `git clone` works once you are signed in to GitHub on that computer
+> (`gh auth login`, or Git Credential Manager on Windows).
+
+### Option B — from inside Claude Code
+
+```text
+/plugin marketplace add mfelisberto90/FreeDive
+/plugin install freedive@freedive
+/freedive:setup
+```
+
+`/freedive:setup` runs the right installer for your system and explains the result. Then run `/mcp` and
+reconnect **freedive** (on Windows, restart Claude Code instead).
+
+> [!TIP]
+> **Private repository?** Claude Code clones marketplaces with your own git credentials. Use an SSH key on
+> GitHub, or run `gh auth login` and then `gh auth setup-git`. Without an SSH key, also set
+> `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` before starting Claude Code.
+
+### What the installer does
+
+```mermaid
+flowchart TD
+    A["./install.sh  or  install.cmd"] --> B{"Python 3.11+?"}
+    B -- no --> B1["Tells you how to install it<br/>(Windows: offers winget)"]
+    B -- yes --> C["Creates a private venv<br/>Linux: ~/.local/share/freedive<br/>macOS: ~/Library/Application Support/FreeDive<br/>Windows: %LOCALAPPDATA%\FreeDive"]
+    C --> D["pip install FreeDive + Freefall v0.3.0<br/>(pinned commit, exact dependency pins)"]
+    D --> E{"OS"}
+    E -- macOS --> E1["Offers Freefall.app's official installer"]
+    E -- Windows --> E2["Sets the FREEDIVE_PYTHON user variable"]
+    E -- Linux --> F
+    E1 --> F["Registers the plugin with Claude Code<br/>claude plugin marketplace add + install"]
+    E2 --> F
+    F --> G["freedive doctor"]
+```
+
+- **No sudo, no administrator rights.** Everything goes into one folder you own (override with `FREEDIVE_HOME`).
+- **Pinned.** Freefall is installed from one reviewed commit (`8fc22dd`, tag v0.3.0), with its own exact pins.
+- **Idempotent.** Run it again to update. `--no-plugin` (`-NoPlugin`) installs only the engine.
+
+<details>
+<summary><b>Linux: packages you might need</b></summary>
+
+FreeDive needs no compiler. If the installer says Python's `venv` module is missing:
+
+| Distribution | Command |
+|---|---|
+| Debian, Ubuntu, Linux Mint | `sudo apt install python3 python3-venv` |
+| Fedora | `sudo dnf install python3` |
+| Arch | `sudo pacman -S python` |
+
+`open "..."` uses `xdg-open` for web pages and folders, and `gtk-launch` (or `gio`) for apps.
+
+</details>
+
+<details>
+<summary><b>macOS: Freefall.app</b></summary>
+
+On macOS, FreeDive's MCP server is the original `freefall mcp`, which drives your Mac through **Freefall.app**
+(Apple silicon, macOS 14+). The installer offers Freefall's official installer, which checks the SHA-256 first:
+
+```bash
+curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
+```
+
+Then open Freefall.app, grant it Screen Recording, Accessibility and Microphone (to **Freefall**, not to your
+terminal), and keep it running. Its menu-bar popover chooses Background or Drive.
+
+</details>
+
+---
+
+## Use it
+
+| You type | Claude does |
+|---|---|
+| `/freedive:look` | describes what is on your screen |
+| `/freedive:look is there an update notification?` | answers a question about the screen |
+| `/freedive:do open the Downloads folder` | plans in dry-run, asks for Drive, does it, shows the result |
+| `/freedive:do in Firefox, search for the weather in Lisbon` | uses the keyboard where it is reliable, checks each step |
+| `/freedive:stop` | releases everything and goes back to dry-run |
+
+Or just ask in plain words: *"click the blue Save button"*, *"scroll down and tell me the total"*. The
+`screen-control` skill kicks in on its own.
+
+### What a session looks like
+
+```text
+You     /freedive:do open the Downloads folder
+Claude  ● freedive · status    mode=dry-run, kill switch ready (Esc twice)
+        ● freedive · observe   1280×720 screenshot of display 1
+        ● freedive · act       open "Downloads"
+          └ mode=dry-run · would open folder Downloads
+        Plan: open your Downloads folder. May I drive?
+        ● freedive · set_mode  drive
+          ┌──────────────────────────────────────────────────────────┐
+          │ Let Claude use your real mouse and keyboard through        │
+          │ FreeDive for this session? Press Esc twice at any time.    │
+          │                                       [ Decline ] [ Allow ]│
+          └──────────────────────────────────────────────────────────┘
+        ● freedive · act       open "Downloads"
+          └ mode=drive · opened folder Downloads   (+ fresh screenshot)
+        Done: your Downloads folder is open in the file manager.
+```
+
+### The command grammar
+
+FreeDive speaks **Freefall's** line grammar. Coordinates are pixels of the last screenshot.
+
+```text
+move X Y                     click X Y [left|right|middle] [xN]     double X Y
+drag X1 Y1 X2 Y2             scroll X Y DX DY   (DY > 0 scrolls down)
+type "text"                  press KEY[+KEY]    (press control+l, press return)
+hold KEY | release KEY       hold mouse [left|right|middle] | release mouse
+wait MS                      open "Firefox" | open "Downloads" | open "https://example.com"
+say "..." | note "..." | done "summary"
+```
+
+Full reference with every key name and limit: [skills/screen-control/references/command-grammar.md](skills/screen-control/references/command-grammar.md).
+
+---
+
+## Safety
+
+FreeDive acts on **your real computer**. It is built to fail closed.
+
+| Layer | What it does |
+|---|---|
+| 🧪 **Dry-run by default** | Every session starts in dry-run: lines are parsed and checked and the result says what *would* happen. Nothing is sent. |
+| ✋ **You approve Drive** | Real input needs `set_mode drive`, which shows **you** a prompt in Claude Code (MCP elicitation). Claude cannot answer it. A client that cannot show prompts gets a refusal. |
+| 🚦 **Freefall's safety gate** | Every line, before it runs. **Deny**: dangerous shell text typed anywhere (`sudo …`, `rm -rf`, `curl … \| sh`). **Confirm** (asks you): closing or quitting (`control+w`, `alt+f4`), shortcuts that may send (`control+return`), deleting shortcuts, text with line breaks, and text with spaces (a space would press a focused button, and FreeDive cannot see which element has focus). For that last one only, the prompt offers **"don't ask again this session"**. |
+| 🛑 **Esc twice** | Within one second: stops the batch, releases held keys and buttons, drops back to dry-run. Drive must be approved again. Drive refuses to start if the kill switch cannot run. |
+| 🖐️ **Your input wins** | Moving the mouse or typing while FreeDive acts pauses the batch. It needs a fresh screenshot to continue. |
+| 🖼️ **Fresh screenshot rule** | `act` refuses without a screenshot, with one older than 3 minutes, or with coordinates outside it. |
+| 📂 **Narrow `open`** | Web pages (http, https, mailto), existing folders and apps from the system menu only. Never files or arbitrary programs. |
+| 🔐 **No secrets** | The skill tells Claude to hand passwords, codes, payments and CAPTCHAs back to you. |
+| 🏠 **Local only** | The MCP server talks to Claude Code over stdio. No port, no telemetry. Screenshots go only to Claude, in your conversation, and are never written to disk. |
+
+> [!WARNING]
+> Screenshots of your screen are sent to Claude as part of the conversation, like any image you paste.
+> Close windows with private content you do not want in the chat before using `/freedive:look` or `/freedive:do`.
+
+Also see [SECURITY.md](SECURITY.md).
+
+---
+
+## Tools and commands reference
+
+### MCP tools (`freedive` server, Linux and Windows)
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `status` | — | mode, Drive approval, kill switch, held keys, backend, version |
+| `observe` | `display?` (number), `max_width?` (320–2560, default 1280) | JSON `{seq, width, height, display, displays, cursor_in_screenshot, mode}` + JPEG |
+| `act` | `lines` (≤ 25 command lines), `observe_after?` (default `true`) | one result per line (`ok:` / `would:` / `STOPPED:`), then a fresh screenshot |
+| `set_mode` | `mode`: `"dry-run"` or `"drive"` | `{mode}`; Drive asks you first |
+| `stop` | — | releases held input, back to dry-run |
+
+On macOS the same server name exposes Freefall's own tools: `freefall_observe`, `freefall_act`,
+`freefall_run_task`, `freefall_task_status`, `freefall_tasks`, `freefall_decide`, `freefall_point`,
+`freefall_stop`, `freefall_set_mode`.
+
+### Slash commands
+
+| Command | Purpose |
+|---|---|
+| `/freedive:setup` | install or update the engine for this OS, then run the checks |
+| `/freedive:doctor` | run the checks and explain every problem |
+| `/freedive:look [question]` | screenshot and describe, or answer the question |
+| `/freedive:do <task>` | do a task: dry-run plan, Drive with your approval, verify each step |
+| `/freedive:stop` | stop now |
+
+---
+
+## Configuration
+
+Set these in your environment **before** starting Claude Code.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `FREEDIVE_HOME` | per OS (see [Install](#what-the-installer-does)) | where the installer puts FreeDive's venv |
+| `FREEDIVE_MAX_WIDTH` | `1280` | default screenshot width sent to Claude |
+| `FREEDIVE_ALLOW_DRIVE` | unset | `1` pre-approves Drive (no prompt). Only for clients that cannot show prompts. Confirmations of risky lines still apply |
+| `FREEDIVE_PYTHON` | `python3` | Python that starts the launcher (the Windows installer sets it) |
+| `FREEDIVE_ENGINE` | `freefall` on macOS | `freedive` uses FreeDive's engine on macOS (only with `FREEDIVE_FAKE=1` for now) |
+| `FREEDIVE_FAKE` | unset | `1` uses a fake screen and records input instead of sending it: for demos and tests |
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `/mcp` shows **freedive** as failed | Run `/freedive:setup` (or `./install.sh`), then reconnect it in `/mcp`. On Windows, restart Claude Code |
+| "this is a Wayland session" | Log out and pick the X11/Xorg session at the login screen |
+| "no graphical session (DISPLAY is not set)" | Start Claude Code from a terminal inside your desktop, not over SSH |
+| "cannot show an approval prompt" | Your client cannot show MCP prompts. Do that step yourself, or set `FREEDIVE_ALLOW_DRIVE=1` for Drive |
+| Everything is "declined" in `claude -p` | Headless runs cancel every approval prompt. Use FreeDive in an interactive session |
+| `/plugin marketplace add` fails for the private repo | Set up git credentials: SSH key, or `gh auth login` + `gh auth setup-git` (+ `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1`) |
+| Clicks land slightly off | Ask Claude to observe again; try `max_width: 1600`. On Windows, check display scaling is the same on all monitors |
+| Characters typed wrong (accents, symbols) | FreeDive remaps a spare key for characters missing from your layout; a few apps ignore that. Paste instead |
+| Windows: `SendInput failed … (UIPI)` | The target window runs as administrator. Windows blocks input into it from a normal process |
+| Windows: `py`/`python` not found | Re-run `install.cmd` and accept the winget offer, or install Python 3.12 from python.org with "Add to PATH" |
+| The installer cannot clone Freefall | It needs `git` and access to github.com |
+
+Run `/freedive:doctor` (or `./install.sh --doctor`, `install.cmd -Doctor`) for a full check.
+
+---
+
+## Uninstall
+
+```bash
+./install.sh --uninstall          # Linux, macOS
+```
+
+```powershell
+.\install.cmd -Uninstall          # Windows
+```
+
+This removes the plugin from Claude Code, the `FREEDIVE_PYTHON` variable (Windows) and, after asking, FreeDive's
+folder. Freefall.app on macOS is not touched.
+
+---
+
+## Development
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e "server[dev]"
+.venv/bin/pytest -q server/tests          # fake screen, fake input: safe anywhere
+claude plugin validate .                   # manifest, marketplace, commands, skill
+claude --plugin-dir .                      # try the plugin without installing it
+FREEDIVE_FAKE=1 .venv/bin/freedive doctor  # the engine with a fake screen
+```
+
+Repository layout:
+
+```text
+FreeDive/
+├── .claude-plugin/
+│   ├── plugin.json           plugin manifest
+│   └── marketplace.json      this repo is its own marketplace
+├── .mcp.json                 starts server/launch.py
+├── commands/                 /freedive:look, do, stop, setup, doctor
+├── skills/screen-control/    the observe → act skill + grammar reference
+├── server/
+│   ├── launch.py             stdlib launcher: finds the venv, picks the engine per OS
+│   ├── src/freedive/
+│   │   ├── server.py         MCP tools + approval prompts (elicitation)
+│   │   ├── engine.py         session: parse → gate → plan → post, kill switch, takeover
+│   │   ├── opener.py         open "app | folder | https://…"
+│   │   ├── doctor.py         freedive doctor
+│   │   └── platforms/        x11.py (Linux), windows.py, base.py (+ fake)
+│   └── tests/                pytest, no real screen or input
+├── install.sh                Linux + macOS installer
+├── install.ps1 / install.cmd Windows installer
+└── assets/                   banner and diagrams
+```
+
+CI (`.github/workflows/ci.yml`) runs the tests on Linux and Windows, drives the real X11 backend on Xvfb
+(typing into a real Tk window included), checks the plugin files, and runs the Windows installer end to end on a
+clean runner. To run the live X11 tests yourself, use a virtual X server: they move the pointer.
+
+```bash
+FREEDIVE_X11_LIVE=1 xvfb-run -a -s "-screen 0 1600x900x24" .venv/bin/pytest -q server/tests/test_x11_live.py
+```
+
+---
+
+## Credits
+
+- **[Freefall](https://github.com/walidboulanouar/freefall)** by the Freefall contributors (MIT) — the
+  command grammar, safety gate, event planner, Windows input and capture code, and the whole macOS experience.
+  FreeDive pins v0.3.0. Please report Freefall bugs to Freefall, and FreeDive bugs here.
+- **[Claude Code](https://claude.com/claude-code)** plugins, skills and MCP.
+- [python-xlib](https://github.com/python-xlib/python-xlib) for X11, [mss](https://github.com/BoboTiG/python-mss) for screenshots.
+
+FreeDive is released under the [MIT license](LICENSE). See [NOTICE.md](NOTICE.md) for third-party notices.
