@@ -48,22 +48,20 @@ class ApprovalRemember(BaseModel):
     )
 
 
-class Permissions(BaseModel):
-    drive: bool = Field(
-        default=False,
-        title="Mouse and keyboard (Drive)",
-        description="Let Claude use your real mouse and keyboard this session. Esc twice stops it; touching the mouse pauses it",
-    )
-    typing: bool = Field(
-        default=False,
-        title="Type without asking",
-        description="Don't ask before typing text with spaces (FreeDive can't see which field has focus)",
-    )
-    voice: bool = Field(
-        default=False,
-        title="Voice",
-        description="Listen while you hold the talk key (Ctrl+Space). Speech is transcribed on this computer",
-    )
+class AllowAll(BaseModel):
+    # One yes/no: Claude Code's desktop app showed single-boolean prompts but
+    # cancelled a three-checkbox form unseen, so the up-front ask is one question.
+    approve: bool = Field(default=False, title="Allow all three", description="Allow all three for this session")
+
+
+ONBOARDING = (
+    "FreeDive — permissions for this session, asked once so nothing interrupts you later:\n"
+    "• Mouse and keyboard (Drive): Claude may click and type for you. Esc twice stops it; touching the mouse pauses it.\n"
+    "• Typing without asking each time (FreeDive can't see which field has focus).\n"
+    "• Voice: listen while you hold Ctrl+Space; speech is transcribed on this computer.\n"
+    "Risky steps (closing windows, sending, deleting) still ask. Decline to be asked one by one when needed."
+)
+ONBOARDING_TRIES = 2
 
 
 def can_ask(ctx: Context) -> bool:
@@ -133,33 +131,25 @@ def build(session_factory=None, voice_factory=None) -> FastMCP:
         """The first use in a session asks for every permission at once."""
         if s.onboarded:
             return None
-        s.onboarded = True
         if not can_ask(ctx):
+            s.onboarded = True
             return None
+        s.onboard_tries += 1
         try:
-            answer = await ctx.elicit(
-                message=(
-                    "FreeDive — permissions for this session. Tick what you allow; nothing else will interrupt "
-                    "you later except risky steps (closing windows, sending). /freedive:stop returns to dry-run."
-                ),
-                schema=Permissions,
-            )
+            answer = await ctx.elicit(message=ONBOARDING, schema=AllowAll)
         except Exception:
-            return None
-        if answer.action != "accept":
-            return "the person did not grant anything up front: Drive will be asked when needed"
-        p = answer.data
-        granted = []
-        if getattr(p, "drive", False):
-            s.drive_granted = True
-            granted.append("Drive")
-        if getattr(p, "typing", False):
-            s.remembered.add(TYPING_REASON)
-            granted.append("typing without asking")
-        if getattr(p, "voice", False):
-            problem = start_voice(s)
-            granted.append("voice" if problem is None else f"voice (not available: {problem})")
-        return "granted: " + (", ".join(granted) if granted else "nothing")
+            answer = None
+        if answer is None or answer.action == "cancel":
+            # Unseen or dismissed: ask again on the next call, a limited number of times.
+            s.onboarded = s.onboard_tries >= ONBOARDING_TRIES
+            return "the permissions question was cancelled; nothing was granted. It is asked again on the next call"
+        s.onboarded = True
+        if answer.action != "accept" or not getattr(answer.data, "approve", False):
+            return "the person declined the up-front permissions: each one is asked when needed"
+        s.drive_granted = True
+        s.remembered.add(TYPING_REASON)
+        problem = start_voice(s)
+        return "granted: Drive, typing without asking, " + ("voice" if problem is None else f"voice (not available: {problem})")
 
     async def ready(ctx: Context) -> tuple[Session, str | None]:
         try:

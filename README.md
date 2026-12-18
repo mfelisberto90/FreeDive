@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#install"><img src="https://img.shields.io/badge/install-one_command-06d6a0?style=for-the-badge" alt="Install in one command"></a>
   <img src="https://img.shields.io/badge/Claude_Code-plugin-d97706?style=for-the-badge" alt="Claude Code plugin">
-  <img src="https://img.shields.io/badge/version-0.2.0-0d3b66?style=for-the-badge" alt="Version 0.1.0">
+  <img src="https://img.shields.io/badge/version-0.2.1-0d3b66?style=for-the-badge" alt="Version 0.1.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="MIT license"></a>
 </p>
 <p align="center">
@@ -87,7 +87,7 @@ Say **"pare"** to stop. Replies are spoken back.
 | 💬 **Slash commands** | `/freedive:look`, `/freedive:do`, `/freedive:voice`, `/freedive:stop`, `/freedive:setup`, `/freedive:doctor` |
 | 🧠 **Skill** | `screen-control` teaches Claude the observe → act loop, the grammar and when to hand back to you |
 | 🔌 **MCP server** | `freedive`: `status`, `observe`, `act`, `set_mode`, `stop`, `listen` |
-| ✅ **One permissions form** | the first use in a session asks for Drive, typing and voice at once, then gets out of your way |
+| ✅ **Permissions up front** | the first use in a session asks once for Drive, typing and voice, then gets out of your way |
 | 🧰 **Installers** | `install.sh` (Linux, macOS) and `install.cmd` (Windows): no sudo, no admin |
 | 🩺 **Doctor** | `freedive doctor` checks capture, input and the kill switch, and tells you the fix in plain words |
 
@@ -393,23 +393,27 @@ sequenceDiagram
 ## Permissions: asked once, up front
 
 The **first** time FreeDive is used in a session (any command, or Claude calling `status`), Claude Code shows
-**one form**:
+**one question**:
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ FreeDive — permissions for this session                              │
-│                                                                      │
-│ ☐ Mouse and keyboard (Drive)   Esc twice stops it; the mouse pauses  │
-│ ☐ Type without asking          FreeDive can't see which field has    │
-│                                focus, so typing text with spaces asks│
-│ ☐ Voice                        listen while you hold Ctrl+Space      │
-│                                                     [Decline] [Allow]│
+│ FreeDive — permissions for this session, asked once so nothing       │
+│ interrupts you later:                                                │
+│ • Mouse and keyboard (Drive): Esc twice stops it; the mouse pauses it│
+│ • Typing without asking each time                                    │
+│ • Voice: listen while you hold Ctrl+Space (transcribed locally)      │
+│ Risky steps (closing windows, sending, deleting) still ask.          │
+│                                         ☐ Allow all three  [Submit]  │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-Tick what you allow and the task runs without interruptions. What still asks, every time: **risky steps**
-that Freefall's safety gate flags (closing a window, shortcuts that send, deleting). **Esc twice** revokes Drive
-(asked again next time); `/freedive:stop` goes back to dry-run.
+Allow it and the task runs without interruptions. Decline it and each permission is asked on its own, only
+when it is needed. If the question is dismissed or cannot be shown, it is asked again on the next call (twice at
+most). What still asks, every time: **risky steps** that Freefall's safety gate flags (closing a window, shortcuts
+that send, deleting). **Esc twice** revokes Drive (asked again next time); `/freedive:stop` goes back to dry-run.
+
+> It is one yes/no on purpose: in testing, Claude Code's desktop app showed single yes/no prompts but cancelled
+> a form with three separate checkboxes before it was seen.
 
 The `/freedive:do` and `/freedive:voice` commands also pre-approve FreeDive's own tools, so Claude Code does not
 ask "Allow tool?" for each `observe` or `act`. To allow them everywhere, add this rule with `/permissions`:

@@ -27,20 +27,21 @@ def tone(seconds=0.5, rate=16000):
 
 
 class Person:
-    """Answers FreeDive's prompts: the first-use form and yes/no approvals."""
+    """Answers FreeDive's prompts: the up-front permissions question and yes/no approvals."""
 
-    def __init__(self, form=None, approve=True, remember=False):
-        self.form = form  # None: decline the form; else dict of drive/typing/voice
+    def __init__(self, form="decline", approve=True, remember=False):
+        self.form = form  # "allow", "decline", or a list of answers ("cancel", ...) used in order
         self.approve, self.remember = approve, remember
         self.asked = []
 
     async def __call__(self, context, params):
         self.asked.append(params.message)
         props = (params.requestedSchema or {}).get("properties", {})
-        if "drive" in props:
-            if self.form is None:
-                return ElicitResult(action="decline")
-            return ElicitResult(action="accept", content=self.form)
+        if params.message.startswith("FreeDive — permissions"):
+            answer = self.form.pop(0) if isinstance(self.form, list) else self.form
+            if answer == "allow":
+                return ElicitResult(action="accept", content={"approve": True})
+            return ElicitResult(action=answer)
         if not self.approve:
             return ElicitResult(action="decline")
         content = {"approve": True}
@@ -61,13 +62,13 @@ def run(coro):
 def test_tools_and_dry_run_first():
     async def go():
         platform, server = server_with()
-        person = Person(form={"drive": False, "typing": False, "voice": False})
+        person = Person(form="decline")
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             tools = sorted(t.name for t in (await c.list_tools()).tools)
             assert tools == ["act", "listen", "observe", "set_mode", "status", "stop"]
             status = json.loads(texts(await c.call_tool("status", {}))[0])
             assert status["mode"] == "dry-run" and status["platform"]["backend"] == "fake"
-            assert status["permissions"] == "granted: nothing"
+            assert "declined" in status["permissions"] and not status["drive_granted"]
             obs = await c.call_tool("observe", {})
             assert len(images(obs)) == 1 and json.loads(texts(obs)[0])["width"] == 1280
             dry = await c.call_tool("act", {"lines": ["click 100 100"], "observe_after": False})
@@ -79,12 +80,13 @@ def test_tools_and_dry_run_first():
 
 def test_first_use_form_grants_everything_up_front():
     async def go():
-        platform, server = server_with()
-        person = Person(form={"drive": True, "typing": True, "voice": False})
+        factory, made = fake_voice([])
+        platform, server = server_with(voice=factory)
+        person = Person(form="allow")
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             status = json.loads(texts(await c.call_tool("status", {}))[0])
-            assert status["permissions"] == "granted: Drive, typing without asking"
-            assert status["drive_granted"] and status["typing_without_asking"]
+            assert status["permissions"] == "granted: Drive, typing without asking, voice"
+            assert status["drive_granted"] and status["typing_without_asking"] and status["voice"]["hotkey"] == "Ctrl+Space"
             await c.call_tool("observe", {})
             mode = await c.call_tool("set_mode", {"mode": "drive"})
             assert not mode.isError
@@ -101,7 +103,7 @@ def test_first_use_form_grants_everything_up_front():
 def test_declined_form_falls_back_to_asking_when_needed():
     async def go():
         platform, server = server_with()
-        person = Person(form=None)
+        person = Person(form="decline")
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             await c.call_tool("observe", {})
             mode = await c.call_tool("set_mode", {"mode": "drive"})
@@ -116,7 +118,7 @@ def test_declined_form_falls_back_to_asking_when_needed():
 def test_drive_declined_stays_dry_run():
     async def go():
         platform, server = server_with()
-        person = Person(form=None, approve=False)
+        person = Person(form="decline", approve=False)
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             mode = await c.call_tool("set_mode", {"mode": "drive"})
             assert mode.isError and "declined" in texts(mode)[0]
@@ -154,10 +156,10 @@ def test_listen_returns_what_the_person_said():
     async def go():
         factory, made = fake_voice(["abra a pasta Downloads"])
         platform, server = server_with(voice=factory)
-        person = Person(form={"drive": False, "typing": False, "voice": True})
+        person = Person(form="allow")
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             status = json.loads(texts(await c.call_tool("status", {}))[0])
-            assert status["permissions"] == "granted: voice" and status["voice"]["hotkey"] == "Ctrl+Space"
+            assert status["permissions"].endswith("voice") and status["voice"]["hotkey"] == "Ctrl+Space"
             talk(made["voice"])
             heard = json.loads(texts(await c.call_tool("listen", {"timeout_s": 5}))[0])
             assert heard["heard"] == "abra a pasta Downloads"
@@ -171,7 +173,7 @@ def test_listen_asks_for_the_microphone_when_voice_was_not_granted():
     async def go():
         factory, made = fake_voice(["oi"])
         platform, server = server_with(voice=factory)
-        person = Person(form={"drive": False, "typing": False, "voice": False})
+        person = Person(form="decline")
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             task = asyncio.create_task(c.call_tool("listen", {"timeout_s": 5}))
             for _ in range(100):
@@ -201,7 +203,7 @@ def test_saying_stop_halts_a_running_batch():
 
         platform._post = post_and_speak
         platform, server = server_with(platform, voice=factory)
-        person = Person(form={"drive": True, "typing": False, "voice": True})
+        person = Person(form="allow")
         async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
             await c.call_tool("status", {})
             await c.call_tool("observe", {})
@@ -228,5 +230,33 @@ def test_platform_error_is_reported_not_crashing():
             assert "Wayland" in status["error"]
             obs = await c.call_tool("observe", {})
             assert obs.isError and "Wayland" in texts(obs)[0]
+
+    run(go())
+
+
+def test_an_unseen_permissions_question_is_asked_again():
+    async def go():
+        factory, made = fake_voice([])
+        platform, server = server_with(voice=factory)
+        person = Person(form=["cancel", "allow"])
+        async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
+            first = json.loads(texts(await c.call_tool("status", {}))[0])
+            assert "cancelled" in first["permissions"] and not first["drive_granted"]
+            second = json.loads(texts(await c.call_tool("status", {}))[0])
+            assert second["drive_granted"] and len(person.asked) == 2
+            third = json.loads(texts(await c.call_tool("status", {}))[0])
+            assert "permissions" not in third and len(person.asked) == 2
+
+    run(go())
+
+
+def test_permissions_question_gives_up_after_two_unseen_tries():
+    async def go():
+        platform, server = server_with()
+        person = Person(form=["cancel", "cancel", "allow"])
+        async with create_connected_server_and_client_session(server, elicitation_callback=person) as c:
+            for _ in range(3):
+                await c.call_tool("status", {})
+            assert len(person.asked) == 2
 
     run(go())

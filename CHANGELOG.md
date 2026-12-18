@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — 2026-12-18
+
+- The up-front permissions are now **one yes/no question** ("allow all three for this session?"). Claude Code's
+  desktop app cancelled the three-checkbox form before it was shown. Declining falls back to asking each
+  permission when needed; a cancelled or unseen question is asked again on the next call (twice at most).
+
 ## 0.2.0 — 2026-12-18
 
 - **Voice.** Hold Ctrl+Space in any app, speak, let go: speech is transcribed on the computer with Freefall's

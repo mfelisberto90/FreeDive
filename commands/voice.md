@@ -6,7 +6,7 @@ allowed-tools: mcp__plugin_freedive_freedive__status, mcp__plugin_freedive_freed
 
 Run FreeDive's voice loop. Follow the `screen-control` skill for everything on screen.
 
-1. Call `status`. The first call of a session shows the person one permissions form (Drive, typing, voice).
+1. Call `status`. The first call of a session asks the person once for all permissions (Drive, typing, voice).
    If `voice` is null afterwards, `listen` will ask for the microphone itself. If `status` shows a voice
    `last_error`, or `listen` says voice is not available, explain the fix (usually `/freedive:setup` with voice,
    or `freedive voice install`) and stop.

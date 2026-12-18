@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "freedive"
-version = "0.2.0"
+version = "0.2.1"
 description = "FreeDive: let Claude Code see your screen and drive your mouse and keyboard, built on Freefall's command grammar and safety gate"
 readme = "README.md"
 license = "MIT"

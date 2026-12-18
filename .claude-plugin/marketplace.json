@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "FreeDive: Claude sees your screen and drives your mouse and keyboard, built on Freefall.",
-    "version": "0.2.0"
+    "version": "0.2.1"
   },
   "plugins": [
     {
       "name": "freedive",
       "source": "./",
       "description": "Screen and input for Claude Code on Linux (X11), Windows and macOS, with Freefall's safety gate.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "productivity",
       "keywords": ["computer-use", "screen", "automation", "desktop"]
     }

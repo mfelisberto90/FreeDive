@@ -34,9 +34,10 @@ Windows names.
 
 ## Modes and approvals
 
-- **Permissions come first.** The first FreeDive call of a session shows the person one form: Drive, typing
-  without asking, voice. Call `status` before anything else so it appears at the start, not mid-task. Whatever
-  they allowed there is not asked again (risky steps such as closing windows still ask).
+- **Permissions come first.** The first FreeDive call of a session asks the person one yes/no question covering
+  Drive, typing without asking and voice. Call `status` before anything else so it appears at the start, not
+  mid-task. If they allow it, those are not asked again (risky steps such as closing windows still ask); if they
+  decline, each is asked when needed. `status` reports the outcome in `permissions`.
 
 - FreeDive starts in **dry-run**: lines are parsed and checked, and the result says what *would* happen
   (`would: click 412 230 -> mouse_move(...)`). Use it to show your plan.

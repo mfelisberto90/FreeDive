@@ -143,6 +143,7 @@ class Session:
         self.pressing_talk_key = False
         # First-use permissions form: asked once per session.
         self.onboarded = False
+        self.onboard_tries = 0
         self.acting = False
         self.lock = asyncio.Lock()
         self._release_lock = threading.Lock()
